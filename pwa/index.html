@@ -28,22 +28,22 @@
 .pageJump{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px;padding:7px 8px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:13px}
 .pageJump input{box-sizing:border-box;inline-size:74px;min-block-size:44px;font:inherit;font-size:16px;border:1px solid var(--line);padding:5px 7px;border-radius:9px;color:var(--text);background:var(--card);direction:ltr;text-align:center}
 .pageJump label{font-weight:800}.pageJump .btn{min-block-size:44px;padding-inline:9px}.pageJump .muted{flex:1;min-inline-size:64px}.pageJump [aria-invalid="true"]{border-color:#9d2940}.pageJump [data-error="true"]{color:#87283d}
+.continue + .continue{margin-block-start:8px}.bookName{unicode-bidi:plaintext}
 </style>
 </head>
 <body>
-<section id="home" class="home"><div class="brand"><div class="logo">📖</div><div><h1>قارئ الكتب</h1><div class="muted">اقرأ • استمع • ترجم</div></div></div><div class="hero"><h2>اقرأ من ملفاتك</h2><p>افتح كتاب PDF من جهازك، واقرأه أو استمع إلى صفحاته النصية.</p><button id="add" class="btn primary">＋ إضافة كتاب PDF</button><input id="file" class="hidden" type="file" accept=".pdf,application/pdf"></div><div id="homeNotice" role="status"></div><div class="title">مكتبتي</div><div id="continueBox" class="hidden"><div class="card continue"><div class="cover">📕</div><div class="bookMeta"><div id="bookName" class="bookName"></div><div id="lastPage" class="muted"></div></div><button id="continueBtn" class="btn primary">متابعة</button></div></div><div id="empty" class="card empty"><div style="font-size:48px">📚</div><h3>أضف أول كتاب</h3><div class="muted">يحتفظ القارئ بآخر كتاب وصفحتك محليًا ما دام تخزين الموقع متاحًا.</div></div></section>
+<section id="home" class="home"><div class="brand"><div class="logo">📖</div><div><h1>قارئ الكتب</h1><div class="muted">اقرأ • استمع • ترجم</div></div></div><div class="hero"><h2>اقرأ من ملفاتك</h2><p>افتح كتاب PDF من جهازك، واقرأه أو استمع إلى صفحاته النصية.</p><button id="add" class="btn primary">＋ إضافة كتاب PDF</button><input id="file" class="hidden" type="file" accept=".pdf,application/pdf"></div><div id="homeNotice" role="status"></div><div class="title">مكتبتي</div><div id="continueBox" class="hidden"></div><div id="empty" class="card empty"><div style="font-size:48px">📚</div><h3>أضف أول كتاب</h3><div class="muted">يحتفظ القارئ بآخر 3 كتب وبصفحة كل كتاب على هذا الجهاز ما دام تخزين الموقع متاحًا.</div></div></section>
 <section id="reader" class="reader hidden"><header class="readerHead"><button id="back" class="btn" aria-label="العودة إلى مكتبتي">←</button><div class="meta"><strong id="readerName" tabindex="-1"></strong><span id="readerStatus" class="muted"></span></div><button id="replace" class="btn">كتاب آخر</button></header><main class="readerMain"><div id="readerNotice" role="status"></div><div class="toolbar"><select id="layoutSelect" aria-label="طريقة عرض الكتاب"><option value="pdf" selected>PDF فقط</option><option value="translation">الترجمة فقط</option><option value="below">الترجمة أسفل الصفحة</option><option value="side">جنبًا إلى جنب</option></select><button id="autoNextBtn" class="btn" title="الانتقال تلقائيًا للصفحة التالية">⏭ تلقائي ✓</button></div><form id="pageJump" class="pageJump" novalidate><label for="pageJumpInput">انتقل إلى صفحة</label><input id="pageJumpInput" type="text" inputmode="numeric" maxlength="16" autocomplete="off" aria-describedby="pageJumpHelp" dir="ltr" disabled><button id="pageJumpGo" class="btn" type="submit" disabled>انتقال</button><span id="pageJumpHelp" class="muted" role="status"></span></form><div id="layout" class="layout"><section id="pdfPanel" class="panel"><div class="pt">الصفحة الأصلية</div><div id="pdfWrap"><div class="loading">جارٍ تحميل الصفحة…</div></div></section><section id="translationPanel" class="panel hidden"><div class="pt">الترجمة العربية</div><div id="translation">اضغط «ترجمة» لعرض ترجمة الصفحة.</div></section></div></main><div id="readingHud" class="readingHud hidden"><div class="hudTop"><span class="hudDot"></span><span class="hudLabel">القراءة الآن</span><span id="hudWord" class="hudWord">…</span></div><div id="hudEnglish" class="hudEnglish"></div><div id="hudArabic" class="hudArabic hidden"></div></div><div id="pageBadge" class="pageBadge" role="status">0 / 0</div><nav class="dock"><div class="dockInner"><button id="prev" class="btn">السابق ›</button><button id="speak" class="btn primary" title="ضغطة عادية: الصفحة الحالية • ضغطة مطولة: قراءة مستمرة">▶ قراءة</button><button id="rateBtn" class="btn rateBtn">1.0x</button><button id="translate" class="btn" aria-label="ترجمة الصفحة (تتطلب اتصالًا)">🌐</button><button id="next" class="btn">‹ التالي</button></div></nav></section>
 <script type="module">
 const vendor='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.8.69/';
 let pdfjsLib;
 async function getEngine(){if(!pdfjsLib){pdfjsLib=await import(vendor+'pdf.min.mjs');pdfjsLib.GlobalWorkerOptions.workerSrc=vendor+'pdf.worker.min.mjs'}return pdfjsLib}
-let busy=false, storedBook=null, translationRun=null;
+let busy=false, translationRun=null;
 function homeNotice(text){$('homeNotice').textContent=text}
 function lastPage(){try{return Number(localStorage.lastPage)||1}catch{return 1}}
-function saveLastPage(page){try{localStorage.lastPage=String(page)}catch{}}
 
 const $=id=>document.getElementById(id);
-const state={pdf:null,page:1,file:null,text:'',textIdentity:null,words:[],translations:new Map(),renderSeq:0,resizeTimer:null,speechSession:0,speaking:false,utterance:null,offset:0,pausedOffset:0,continuous:false,autoNext:true,holdTimer:null,holdTriggered:false,hudChunkStart:-1,hudChunk:'',hudArabic:''};
+const state={pdf:null,page:1,file:null,id:null,text:'',textIdentity:null,words:[],translations:new Map(),renderSeq:0,resizeTimer:null,speechSession:0,speaking:false,utterance:null,offset:0,pausedOffset:0,continuous:false,autoNext:true,holdTimer:null,holdTriggered:false,hudChunkStart:-1,hudChunk:'',hudArabic:''};
 const speeds=[.5,.7,.8,.9,1,1.2,1.5,2];let speedIndex=4;
 const norm=s=>(s||'').replace(/\s+/g,' ').trim();
 function show(id){$('home').classList.toggle('hidden',id!=='home');$('reader').classList.toggle('hidden',id!=='reader')}
@@ -103,19 +103,75 @@ function updateReadingHud(pos=state.offset){const hud=$('readingHud');if(!hud||!
 function setReadingHud(chunk,start){state.hudChunk=chunk||'';state.hudChunkStart=start;state.hudArabic='';updateReadingHud(start)}
 function hideReadingHud(){state.hudChunk='';state.hudChunkStart=-1;state.hudArabic='';$('readingHud')?.classList.add('hidden')}
 function stopSpeech(resetOffset=false,keepContinuous=false){state.speechSession++;try{speechSynthesis.cancel()}catch{}state.speaking=false;state.utterance=null;if(resetOffset){state.offset=0;state.pausedOffset=0}else if(state.offset>0&&state.offset<state.text.length){state.pausedOffset=state.offset;saveReadingPosition()}if(!keepContinuous)state.continuous=false;resetSpeakButton();clearHighlight();hideReadingHud();updateStatus()}
+async function bookId(data){
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+}
+function upsertRecent(entries,entry){
+  return [entry,...entries.filter(item=>item.id!==entry.id)].slice(0,3);
+}
+async function mutateRecent(mutate){
+  const db=await openDb();
+  try{return await new Promise((ok,fail)=>{
+    const tx=db.transaction('books','readwrite'),store=tx.objectStore('books'),request=store.get('recent:v1');
+    request.onsuccess=()=>mutate(store,Array.isArray(request.result)?request.result:[]);
+    tx.oncomplete=ok;tx.onerror=tx.onabort=()=>fail(tx.error);
+  })}finally{db.close()}
+}
+async function saveRecent(id,file,data,page,migrating=false){
+  await mutateRecent((store,entries)=>{
+    const next=upsertRecent(entries,{id,name:file.name,lastModified:file.lastModified,page});
+    if(!entries.some(item=>item.id===id))store.put(data,'book:'+id);
+    for(const entry of entries)if(!next.some(item=>item.id===entry.id))store.delete('book:'+entry.id);
+    store.put(next,'recent:v1');
+    if(migrating)store.delete('current');
+  });
+}
+function recordRecentPage(id,page){
+  return mutateRecent((store,entries)=>{
+    if(entries.some(item=>item.id===id&&item.page!==page))store.put(entries.map(item=>item.id===id?{...item,page}:item),'recent:v1');
+  });
+}
+async function openRecent(entry){
+  if(busy)return;
+  try{
+    const data=await dbGet('book:'+entry.id);
+    if(!(data instanceof ArrayBuffer))throw Error();
+    await loadBook(new File([data],entry.name,{type:'application/pdf',lastModified:entry.lastModified}),entry.page,true);
+  }catch{homeNotice('تعذر فتح النسخة المحلية. اختر ملف الكتاب من جهازك.')}
+}
 async function home(){
   cancelTranslation();stopSpeech(false);++state.renderSeq;clearPageText();show('home');
+  const box=$('continueBox');box.replaceChildren();box.classList.add('hidden');
+  let entries=[];
   try{
-    const saved=await dbGet('current');
-    storedBook=saved instanceof Blob?saved:(saved?.data instanceof ArrayBuffer?new File([saved.data],saved.name,{type:'application/pdf',lastModified:saved.lastModified}):null);
-  }catch{storedBook=null;homeNotice('تعذر الوصول إلى التخزين المحلي. يمكنك فتح ملف من جهازك.')}
-  $('continueBox').classList.toggle('hidden',!storedBook);
-  $('empty').classList.toggle('hidden',!!storedBook);
-  if(storedBook){$('bookName').textContent=storedBook.name;$('lastPage').textContent='آخر صفحة: '+lastPage()}
+    const current=await dbGet('current');
+    if(current){
+      const data=current instanceof Blob?await current.arrayBuffer():current.data;
+      if(data instanceof ArrayBuffer){
+        const id=await bookId(data);
+        if(!(await dbGet('recent:v1'))?.some(item=>item.id===id)){
+          await saveRecent(id,{name:current.name||'كتاب PDF',lastModified:current.lastModified||0},data,lastPage(),true);
+        }
+      }
+    }
+    entries=await dbGet('recent:v1')||[];
+  }catch{homeNotice('تعذر الوصول إلى التخزين المحلي. يمكنك فتح ملف من جهازك.')}
+  if($('home').classList.contains('hidden'))return;
+  box.classList.toggle('hidden',!entries.length);$('empty').classList.toggle('hidden',!!entries.length);
+  for(const entry of entries){
+    const row=document.createElement('div'),icon=document.createElement('span'),meta=document.createElement('div');
+    const name=document.createElement('div'),position=document.createElement('div'),button=document.createElement('button');
+    row.className='card continue';icon.className='cover';icon.textContent='📕';icon.setAttribute('aria-hidden','true');
+    meta.className='bookMeta';name.className='bookName';name.textContent=entry.name;name.title=entry.name;
+    position.className='muted';position.textContent='آخر صفحة: '+entry.page;
+    button.className='btn primary';button.type='button';button.textContent='متابعة';button.setAttribute('aria-label','متابعة '+entry.name+'، الصفحة '+entry.page);
+    button.onclick=()=>void openRecent(entry);
+    meta.append(name,position);row.append(icon,meta,button);box.append(row);
+  }
 }
 async function loadBook(f,start=1,save=false){
   if(busy)return;busy=true;refreshPageJump(true);stopSpeech(false);++state.renderSeq;clearPageText();
-  $('add').disabled=$('continueBtn').disabled=$('replace').disabled=$('back').disabled=true;
+  $('add').disabled=$('replace').disabled=$('back').disabled=true;
   homeNotice('جارٍ فتح الكتاب…');
   let nextPdf;
   $('readerNotice').textContent='';
@@ -125,13 +181,15 @@ async function loadBook(f,start=1,save=false){
     const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
     nextPdf=await engine.getDocument({data:save?data.slice(0):data,disableFontFace:isIOS,useSystemFonts:!isIOS,isEvalSupported:false}).promise;
     if(!nextPdf.numPages)throw new Error('empty PDF');
-    const requestedPage=Math.min(Math.max(1,start),nextPdf.numPages);
+    let id=null,recent=null;
+    if(save)try{id=await bookId(data);recent=(await dbGet('recent:v1'))?.find(item=>item.id===id)}catch{}
+    const requestedPage=parseJumpPage(recent?.page??start,nextPdf.numPages)||1;
     await nextPdf.getPage(requestedPage);
     stopSpeech(false);++state.renderSeq;
-    const previous=state.pdf; state.pdf=nextPdf;state.page=requestedPage;state.file=f;
+    const previous=state.pdf; state.pdf=nextPdf;state.page=requestedPage;state.file=f;state.id=null;
     if(previous)void previous.destroy().catch(()=>{});
     if(save){
-      try{await dbPut('current',{data,name:f.name,lastModified:f.lastModified});storedBook=f;saveLastPage(requestedPage)}
+      try{if(!id)throw Error();await saveRecent(id,f,data,recent?.page||1);state.id=id}
       catch{homeNotice('فُتح الكتاب للقراءة فقط. لم يُحفظ على الجهاز.');$('readerNotice').textContent=$('homeNotice').textContent}
     }
     show('reader');$('readerName').textContent=f.name;$('readerStatus').textContent='جارٍ عرض الصفحة…';
@@ -147,7 +205,7 @@ async function loadBook(f,start=1,save=false){
     }
   }finally{
     busy=false;refreshPageJump(true);
-    $('add').disabled=$('continueBtn').disabled=$('replace').disabled=$('back').disabled=false;
+    $('add').disabled=$('replace').disabled=$('back').disabled=false;
   }
 }
 function rectOf(el){const r=el.getBoundingClientRect();return{x:r.left,y:r.top,w:r.width,h:r.height,cx:r.left+r.width/2,cy:r.top+r.height/2}}
@@ -158,7 +216,7 @@ function buildReadingModel(layer){const bounds=layer.getBoundingClientRect();con
 function wordAt(pos){if(!state.words.length)return null;let lo=0,hi=state.words.length-1;while(lo<=hi){const m=(lo+hi)>>1,w=state.words[m];if(pos<w.start)hi=m-1;else if(pos>=w.end)lo=m+1;else return w}return state.words[Math.min(lo,state.words.length-1)]||null}
 function wordRect(word){try{const node=[...word.span.childNodes].find(n=>n.nodeType===Node.TEXT_NODE);if(!node)return null;const range=document.createRange();range.setStart(node,Math.min(word.localStart,node.length));range.setEnd(node,Math.min(word.localEnd,node.length));const rs=[...range.getClientRects()].filter(r=>r.width>1&&r.height>1);if(!rs.length)return null;return rs.reduce((a,r)=>({left:Math.min(a.left,r.left),top:Math.min(a.top,r.top),right:Math.max(a.right,r.right),bottom:Math.max(a.bottom,r.bottom)}),{left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity})}catch{return null}}
 function drawWord(word){clearHighlight();if(!word)return;const stage=document.querySelector('.pageStage');if(!stage)return;let layer=stage.querySelector('.wordHighlightLayer');if(!layer){layer=document.createElement('div');layer.className='wordHighlightLayer';stage.append(layer)}const r=wordRect(word);if(!r)return;const s=stage.getBoundingClientRect(),padX=1.5,padY=.5,box=document.createElement('div');box.className='wordHighlight';Object.assign(box.style,{left:`${r.left-s.left-padX}px`,top:`${r.top-s.top-padY}px`,width:`${r.right-r.left+padX*2}px`,height:`${r.bottom-r.top+padY*2}px`});layer.append(box);const vh=window.innerHeight||document.documentElement.clientHeight;if(r.top<vh*.18||r.bottom>vh*.76)requestAnimationFrame(()=>box.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'}))}
-async function renderPage(keepContinuous=false){if(!state.pdf)return;const seq=++state.renderSeq,file=state.file,page=state.page;refreshPageJump();stopSpeech(true,keepContinuous);clearPageText();$('pdfWrap').innerHTML='<div class="loading">جارٍ تحميل الصفحة…</div>';try{const pg=await state.pdf.getPage(state.page);if(seq!==state.renderSeq)return;const base=pg.getViewport({scale:1}),maxW=Math.max(1,$('pdfWrap').clientWidth-6),scale=Math.min(1.8,maxW/base.width),vp=pg.getViewport({scale}),nativeDpr=Math.max(1,window.devicePixelRatio||1),dpr=Math.min(nativeDpr,2);const stage=document.createElement('div');stage.className='pageStage';stage.style.width=`${vp.width}px`;stage.style.height=`${vp.height}px`;const canvas=document.createElement('canvas');canvas.width=Math.ceil(vp.width*dpr);canvas.height=Math.ceil(vp.height*dpr);canvas.style.width=`${vp.width}px`;canvas.style.height=`${vp.height}px`;stage.append(canvas);const layer=document.createElement('div');layer.className='textLayer';layer.style.width=`${vp.width}px`;layer.style.height=`${vp.height}px`;stage.append(layer);$('pdfWrap').replaceChildren(stage);const ctx=canvas.getContext('2d',{alpha:false});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';const outputTransform=dpr===1?null:[dpr,0,0,dpr,0,0];await pg.render({canvasContext:ctx,viewport:vp,transform:outputTransform}).promise;if(seq!==state.renderSeq)return;const tc=await pg.getTextContent();if(seq!==state.renderSeq)return;try{const tl=new pdfjsLib.TextLayer({textContentSource:tc,container:layer,viewport:vp});await tl.render();if(seq!==state.renderSeq)return;buildReadingModel(layer)}catch{if(seq!==state.renderSeq)return;layer.remove();state.text=tc.items.filter(x=>!isFallbackPageMarker(x,vp)).map(x=>x.str||'').filter(Boolean).join(' ');state.words=[];state.offset=0}acceptPageText({file,page,seq});$('pageBadge').textContent=`${state.page} / ${state.pdf.numPages}`;updateStatus();$('prev').disabled=state.page<=1;$('next').disabled=state.page>=state.pdf.numPages;if(state.file===storedBook)saveLastPage(state.page);restoreReadingPosition();const cachedTranslation=state.translations.get(state.page);$('translation').textContent=cachedTranslation||'اضغط «ترجمة» لعرض ترجمة هذه الصفحة.';updateStatus();applyLayout()}catch{if(seq===state.renderSeq){$('readerStatus').textContent='تعذر عرض الصفحة';$('pdfWrap').innerHTML='<div class="loading">تعذر عرض هذه الصفحة.</div>'}}}
+async function renderPage(keepContinuous=false){if(!state.pdf)return;const seq=++state.renderSeq,file=state.file,page=state.page;refreshPageJump();stopSpeech(true,keepContinuous);clearPageText();$('pdfWrap').innerHTML='<div class="loading">جارٍ تحميل الصفحة…</div>';try{const pg=await state.pdf.getPage(state.page);if(seq!==state.renderSeq)return;const base=pg.getViewport({scale:1}),maxW=Math.max(1,$('pdfWrap').clientWidth-6),scale=Math.min(1.8,maxW/base.width),vp=pg.getViewport({scale}),nativeDpr=Math.max(1,window.devicePixelRatio||1),dpr=Math.min(nativeDpr,2);const stage=document.createElement('div');stage.className='pageStage';stage.style.width=`${vp.width}px`;stage.style.height=`${vp.height}px`;const canvas=document.createElement('canvas');canvas.width=Math.ceil(vp.width*dpr);canvas.height=Math.ceil(vp.height*dpr);canvas.style.width=`${vp.width}px`;canvas.style.height=`${vp.height}px`;stage.append(canvas);const layer=document.createElement('div');layer.className='textLayer';layer.style.width=`${vp.width}px`;layer.style.height=`${vp.height}px`;stage.append(layer);$('pdfWrap').replaceChildren(stage);const ctx=canvas.getContext('2d',{alpha:false});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';const outputTransform=dpr===1?null:[dpr,0,0,dpr,0,0];await pg.render({canvasContext:ctx,viewport:vp,transform:outputTransform}).promise;if(seq!==state.renderSeq)return;const tc=await pg.getTextContent();if(seq!==state.renderSeq)return;try{const tl=new pdfjsLib.TextLayer({textContentSource:tc,container:layer,viewport:vp});await tl.render();if(seq!==state.renderSeq)return;buildReadingModel(layer)}catch{if(seq!==state.renderSeq)return;layer.remove();state.text=tc.items.filter(x=>!isFallbackPageMarker(x,vp)).map(x=>x.str||'').filter(Boolean).join(' ');state.words=[];state.offset=0}acceptPageText({file,page,seq});$('pageBadge').textContent=`${state.page} / ${state.pdf.numPages}`;updateStatus();$('prev').disabled=state.page<=1;$('next').disabled=state.page>=state.pdf.numPages;if(state.id)void recordRecentPage(state.id,state.page).catch(()=>{});restoreReadingPosition();const cachedTranslation=state.translations.get(state.page);$('translation').textContent=cachedTranslation||'اضغط «ترجمة» لعرض ترجمة هذه الصفحة.';updateStatus();applyLayout()}catch{if(seq===state.renderSeq){$('readerStatus').textContent='تعذر عرض الصفحة';$('pdfWrap').innerHTML='<div class="loading">تعذر عرض هذه الصفحة.</div>'}}}
 function chunkEnd(start,max=280){const rest=state.text.slice(start);if(!rest)return start;const limit=Math.min(rest.length,max),sample=rest.slice(0,limit);const m=sample.match(/^.{20,}?[.!?](?:\s|$)/);if(m)return start+m[0].trimEnd().length;let cut=Math.max(sample.lastIndexOf('. '),sample.lastIndexOf('? '),sample.lastIndexOf('! '));if(cut<60)cut=sample.lastIndexOf(' ');return start+(cut>30?cut+1:sample.length)}
 async function advanceContinuous(){if((!state.continuous&&!state.autoNext)||!state.pdf||document.hidden)return;while(!document.hidden&&(state.continuous||state.autoNext)&&state.page<state.pdf.numPages){state.pausedOffset=0;state.offset=0;cancelTranslation();$('translation').textContent='';state.page++;const expected=state.renderSeq+1;await renderPage(true);if(document.hidden||state.renderSeq!==expected||(!state.continuous&&!state.autoNext))return;if(state.text.trim()){speakFrom(0,state.continuous);return}}stopSpeech(true)}
 function speakFrom(offset=0,keepContinuous=false){
@@ -250,7 +308,7 @@ $('translate').onclick=async()=>{
   }catch{if(current())$('translation').textContent='تعذرت الترجمة الآن. حاول مرة أخرى بعد قليل.'}
   finally{if(translationRun===run)cancelTranslation()}
 };
-$('add').onclick=()=>$('file').click();$('replace').onclick=()=>$('file').click();$('file').onchange=e=>{const f=e.target.files?.[0];e.target.value='';if(f)void loadBook(f,1,true)};$('continueBtn').onclick=()=>{if(storedBook)void loadBook(storedBook,lastPage())};$('back').onclick=home;
+$('add').onclick=()=>$('file').click();$('replace').onclick=()=>$('file').click();$('file').onchange=e=>{const f=e.target.files?.[0];e.target.value='';if(f)void loadBook(f,1,true)};$('back').onclick=home;
 window.addEventListener('resize',()=>{clearTimeout(state.resizeTimer);state.resizeTimer=setTimeout(()=>{if(state.pdf&&!$('reader').classList.contains('hidden'))renderPage()},220)});document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelTranslation(true);stopSpeech(false)}});window.addEventListener('pagehide',()=>{cancelTranslation(true);stopSpeech(false)});if('serviceWorker'in navigator){
   const registration=navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
   let lastCheck=Date.now();

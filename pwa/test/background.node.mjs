@@ -6,11 +6,11 @@ const source=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8').ma
 function app(fetcher, confirms=true){
  const dom=new Map();const callbacks={};const voices=[];
  const element=id=>{
-  if(!dom.has(id))dom.set(id,{textContent:'',value:'pdf',classList:{add(){},toggle(){},remove(){}},addEventListener(){}});
+  if(!dom.has(id))dom.set(id,{textContent:'',value:'pdf',classList:{add(){},toggle(){},remove(){}},removeAttribute(){},addEventListener(){}});
   return dom.get(id);
  };
  const synth={resume(){},cancel(){},speak(u){voices.push(u.text);}};
- const sandbox={document:{getElementById:element,querySelector:()=>null,addEventListener:(name,fn)=>callbacks[name]=fn},window:{addEventListener:(name,fn)=>callbacks[name]=fn,speechSynthesis:synth,confirm:()=>confirms},navigator:{},AbortController,fetch:fetcher,localStorage:{},speechSynthesis:synth,SpeechSynthesisUtterance:function (text){this.text=text},clearTimeout,setTimeout};
+ const sandbox={document:{getElementById:element,querySelector:()=>null,addEventListener:(name,fn)=>callbacks[name]=fn},window:{scrollTo(){},addEventListener:(name,fn)=>callbacks[name]=fn,speechSynthesis:synth,confirm:()=>confirms},navigator:{},AbortController,fetch:fetcher,localStorage:{},speechSynthesis:synth,SpeechSynthesisUtterance:function (text){this.text=text},clearTimeout,setTimeout};
  vm.runInNewContext(source,sandbox);
  const file={name:'private.pdf',size:128,lastModified:1};
  Object.assign(sandbox.app.state,{pdf:{numPages:3},file,page:1,text:'This is a private reading sample.',textIdentity:{file,page:1,seq:0}});
