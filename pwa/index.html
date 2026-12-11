@@ -33,13 +33,13 @@
 const vendor='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.8.69/';
 let pdfjsLib;
 async function getEngine(){if(!pdfjsLib){pdfjsLib=await import(vendor+'pdf.min.mjs');pdfjsLib.GlobalWorkerOptions.workerSrc=vendor+'pdf.worker.min.mjs'}return pdfjsLib}
-let busy=false, storedBook=null;
+let busy=false, storedBook=null, translationRun=null;
 function homeNotice(text){$('homeNotice').textContent=text}
 function lastPage(){try{return Number(localStorage.lastPage)||1}catch{return 1}}
 function saveLastPage(page){try{localStorage.lastPage=String(page)}catch{}}
 
 const $=id=>document.getElementById(id);
-const state={pdf:null,page:1,file:null,text:'',words:[],translations:new Map(),renderSeq:0,resizeTimer:null,speechSession:0,speaking:false,utterance:null,offset:0,pausedOffset:0,continuous:false,autoNext:true,liveTranslationPage:0,liveTranslationParts:[],holdTimer:null,holdTriggered:false,hudChunkStart:-1,hudChunk:'',hudArabic:''};
+const state={pdf:null,page:1,file:null,text:'',words:[],translations:new Map(),renderSeq:0,resizeTimer:null,speechSession:0,speaking:false,utterance:null,offset:0,pausedOffset:0,continuous:false,autoNext:true,holdTimer:null,holdTriggered:false,hudChunkStart:-1,hudChunk:'',hudArabic:''};
 const speeds=[.5,.7,.8,.9,1,1.2,1.5,2];let speedIndex=4;
 const norm=s=>(s||'').replace(/\s+/g,' ').trim();
 function show(id){$('home').classList.toggle('hidden',id!=='home');$('reader').classList.toggle('hidden',id!=='reader')}
@@ -62,7 +62,7 @@ function setReadingHud(chunk,start){state.hudChunk=chunk||'';state.hudChunkStart
 function hideReadingHud(){state.hudChunk='';state.hudChunkStart=-1;state.hudArabic='';$('readingHud')?.classList.add('hidden')}
 function stopSpeech(resetOffset=false,keepContinuous=false){state.speechSession++;try{speechSynthesis.cancel()}catch{}state.speaking=false;state.utterance=null;if(resetOffset){state.offset=0;state.pausedOffset=0}else if(state.offset>0&&state.offset<state.text.length){state.pausedOffset=state.offset;saveReadingPosition()}if(!keepContinuous)state.continuous=false;resetSpeakButton();clearHighlight();hideReadingHud();updateStatus()}
 async function home(){
-  stopSpeech(false);++state.renderSeq;show('home');
+  cancelTranslation();stopSpeech(false);++state.renderSeq;show('home');
   try{
     const saved=await dbGet('current');
     storedBook=saved instanceof Blob?saved:(saved?.data instanceof ArrayBuffer?new File([saved.data],saved.name,{type:'application/pdf',lastModified:saved.lastModified}):null);
@@ -72,7 +72,7 @@ async function home(){
   if(storedBook){$('bookName').textContent=storedBook.name;$('lastPage').textContent='آخر صفحة: '+lastPage()}
 }
 async function loadBook(f,start=1,save=false){
-  if(busy)return;busy=true;
+  if(busy)return;cancelTranslation();busy=true;
   $('add').disabled=$('continueBtn').disabled=$('replace').disabled=$('back').disabled=true;
   homeNotice('جارٍ فتح الكتاب…');
   let nextPdf;
@@ -115,8 +115,31 @@ function wordRect(word){try{const node=[...word.span.childNodes].find(n=>n.nodeT
 function drawWord(word){clearHighlight();if(!word)return;const stage=document.querySelector('.pageStage');if(!stage)return;let layer=stage.querySelector('.wordHighlightLayer');if(!layer){layer=document.createElement('div');layer.className='wordHighlightLayer';stage.append(layer)}const r=wordRect(word);if(!r)return;const s=stage.getBoundingClientRect(),padX=1.5,padY=.5,box=document.createElement('div');box.className='wordHighlight';Object.assign(box.style,{left:`${r.left-s.left-padX}px`,top:`${r.top-s.top-padY}px`,width:`${r.right-r.left+padX*2}px`,height:`${r.bottom-r.top+padY*2}px`});layer.append(box);const vh=window.innerHeight||document.documentElement.clientHeight;if(r.top<vh*.18||r.bottom>vh*.76)requestAnimationFrame(()=>box.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'}))}
 async function renderPage(keepContinuous=false){if(!state.pdf)return;const seq=++state.renderSeq;stopSpeech(true,keepContinuous);$('pdfWrap').innerHTML='<div class="loading">جارٍ تحميل الصفحة…</div>';try{const pg=await state.pdf.getPage(state.page);if(seq!==state.renderSeq)return;const base=pg.getViewport({scale:1}),maxW=Math.max(1,$('pdfWrap').clientWidth-6),scale=Math.min(1.8,maxW/base.width),vp=pg.getViewport({scale}),nativeDpr=Math.max(1,window.devicePixelRatio||1),dpr=Math.min(nativeDpr,2);const stage=document.createElement('div');stage.className='pageStage';stage.style.width=`${vp.width}px`;stage.style.height=`${vp.height}px`;const canvas=document.createElement('canvas');canvas.width=Math.ceil(vp.width*dpr);canvas.height=Math.ceil(vp.height*dpr);canvas.style.width=`${vp.width}px`;canvas.style.height=`${vp.height}px`;stage.append(canvas);const layer=document.createElement('div');layer.className='textLayer';layer.style.width=`${vp.width}px`;layer.style.height=`${vp.height}px`;stage.append(layer);$('pdfWrap').replaceChildren(stage);const ctx=canvas.getContext('2d',{alpha:false});ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';const outputTransform=dpr===1?null:[dpr,0,0,dpr,0,0];await pg.render({canvasContext:ctx,viewport:vp,transform:outputTransform}).promise;if(seq!==state.renderSeq)return;const tc=await pg.getTextContent();try{const tl=new pdfjsLib.TextLayer({textContentSource:tc,container:layer,viewport:vp});await tl.render();if(seq!==state.renderSeq)return;buildReadingModel(layer)}catch{layer.remove();state.text=tc.items.filter(x=>!isFallbackPageMarker(x,vp)).map(x=>x.str||'').filter(Boolean).join(' ');state.words=[];state.offset=0}$('pageBadge').textContent=`${state.page} / ${state.pdf.numPages}`;updateStatus();$('prev').disabled=state.page<=1;$('next').disabled=state.page>=state.pdf.numPages;if(state.file===storedBook)saveLastPage(state.page);restoreReadingPosition();const cachedTranslation=state.translations.get(state.page);$('translation').textContent=cachedTranslation||'اضغط «ترجمة» لعرض ترجمة هذه الصفحة.';updateStatus();applyLayout()}catch{if(seq===state.renderSeq){$('readerStatus').textContent='تعذر عرض الصفحة';$('pdfWrap').innerHTML='<div class="loading">تعذر عرض هذه الصفحة.</div>'}}}
 function chunkEnd(start,max=280){const rest=state.text.slice(start);if(!rest)return start;const limit=Math.min(rest.length,max),sample=rest.slice(0,limit);const m=sample.match(/^.{20,}?[.!?](?:\s|$)/);if(m)return start+m[0].trimEnd().length;let cut=Math.max(sample.lastIndexOf('. '),sample.lastIndexOf('? '),sample.lastIndexOf('! '));if(cut<60)cut=sample.lastIndexOf(' ');return start+(cut>30?cut+1:sample.length)}
-async function advanceContinuous(){if((!state.continuous&&!state.autoNext)||!state.pdf)return;while((state.continuous||state.autoNext)&&state.page<state.pdf.numPages){state.pausedOffset=0;state.offset=0;state.liveTranslationPage=0;state.liveTranslationParts=[];$('translation').textContent='';state.page++;await renderPage(true);if(!state.continuous&&!state.autoNext)return;if(state.text.trim()){speakFrom(0,state.continuous);return}}stopSpeech(true)}
-function speakFrom(offset=0,keepContinuous=false){if(!('speechSynthesis'in window)||!state.text){if(keepContinuous||state.autoNext)advanceContinuous();return}stopSpeech(false,keepContinuous);const session=state.speechSession,start=Math.max(0,Math.min(offset,state.text.length));state.offset=start;const speechPage=state.page;if(state.liveTranslationPage!==speechPage||start===0){state.liveTranslationPage=speechPage;state.liveTranslationParts=[];state.translationQueue=Promise.resolve();$('translation').textContent=''}else if(!state.translationQueue){state.translationQueue=Promise.resolve()}if($('layoutSelect').value==='pdf'){$('layoutSelect').value='below';applyLayout()}const runChunk=async()=>{if(session!==state.speechSession)return;if(state.offset>=state.text.length){clearHighlight();clearReadingPosition(speechPage);try{await(state.translationQueue||Promise.resolve())}catch{}const completed=state.liveTranslationPage===speechPage?state.liveTranslationParts.join('\n\n').trim():'';if(completed)await savePageTranslation(speechPage,completed);if(state.continuous||state.autoNext){advanceContinuous();return}stopSpeech(true);return}const end=chunkEnd(state.offset),chunk=state.text.slice(state.offset,end).trim();if(!chunk){state.offset=end;runChunk();return}const baseOffset=state.offset;setReadingHud(chunk,baseOffset);state.translationQueue=(state.translationQueue||Promise.resolve()).then(async()=>{try{const ar=await translateChunk(chunk);if(session!==state.speechSession)return;if(ar&&ar.trim()){state.liveTranslationParts.push(ar.trim());const full=state.liveTranslationParts.join('\n\n');if(state.page===speechPage){$('translation').textContent=full;if(state.hudChunkStart===baseOffset){state.hudArabic=ar.trim();updateReadingHud(state.offset)}}await savePageTranslation(speechPage,full)}}catch{}});if(session!==state.speechSession||state.page!==speechPage)return;const u=new SpeechSynthesisUtterance(chunk);u.lang='en-US';u.rate=speeds[speedIndex];u.onstart=()=>{if(session!==state.speechSession)return;state.speaking=true;$('speak').textContent='■ إيقاف';updateStatus();drawWord(wordAt(baseOffset))};u.onboundary=e=>{if(session!==state.speechSession||typeof e.charIndex!=='number')return;state.offset=Math.min(end,baseOffset+e.charIndex);state.pausedOffset=state.offset;saveReadingPosition();drawWord(wordAt(state.offset));updateReadingHud(state.offset);updateStatus()};u.onerror=()=>{if(session!==state.speechSession)return;stopSpeech(false)};u.onend=()=>{if(session!==state.speechSession)return;state.offset=end;clearHighlight();setTimeout(runChunk,45)};state.utterance=u;setTimeout(()=>{if(session!==state.speechSession)return;try{speechSynthesis.resume();speechSynthesis.speak(u)}catch{stopSpeech(false)}},35)};runChunk()}
+async function advanceContinuous(){if((!state.continuous&&!state.autoNext)||!state.pdf||document.hidden)return;while(!document.hidden&&(state.continuous||state.autoNext)&&state.page<state.pdf.numPages){state.pausedOffset=0;state.offset=0;cancelTranslation();$('translation').textContent='';state.page++;const expected=state.renderSeq+1;await renderPage(true);if(document.hidden||state.renderSeq!==expected||(!state.continuous&&!state.autoNext))return;if(state.text.trim()){speakFrom(0,state.continuous);return}}stopSpeech(true)}
+function speakFrom(offset=0,keepContinuous=false){
+  if(!('speechSynthesis' in window)||!state.text){if(keepContinuous||state.autoNext)advanceContinuous();return}
+  stopSpeech(false,keepContinuous);const session=state.speechSession;state.offset=Math.max(0,Math.min(offset,state.text.length));
+  const speechPage=state.page;
+  const runChunk=()=>{
+    if(document.hidden||session!==state.speechSession||state.page!==speechPage)return;
+    if(state.offset>=state.text.length){
+      clearHighlight();clearReadingPosition(speechPage);
+      if(state.continuous||state.autoNext){advanceContinuous();return}
+      stopSpeech(true);return;
+    }
+    const start=state.offset,end=chunkEnd(start),raw=state.text.slice(start,end),chunk=raw.trim(),baseOffset=start+raw.length-raw.trimStart().length;
+    if(!chunk){state.offset=end;runChunk();return}
+    setReadingHud(chunk,baseOffset);
+    const u=new SpeechSynthesisUtterance(chunk);u.lang='en-US';u.rate=speeds[speedIndex];
+    u.onstart=()=>{if(session!==state.speechSession)return;state.speaking=true;$('speak').textContent='■ إيقاف';updateStatus();drawWord(wordAt(baseOffset))};
+    u.onboundary=e=>{if(session!==state.speechSession||typeof e.charIndex!=='number')return;state.offset=Math.min(end,baseOffset+e.charIndex);state.pausedOffset=state.offset;saveReadingPosition();drawWord(wordAt(state.offset));updateReadingHud(state.offset);updateStatus()};
+    u.onerror=()=>{if(session===state.speechSession)stopSpeech(false)};
+    u.onend=()=>{if(session!==state.speechSession)return;state.offset=end;state.pausedOffset=end;saveReadingPosition();clearHighlight();setTimeout(runChunk,45)};
+    state.utterance=u;
+    try{speechSynthesis.resume();speechSynthesis.speak(u)}catch{stopSpeech(false)}
+  };
+  runChunk();
+}
 function startSinglePage(){state.continuous=false;const resume=state.pausedOffset>0&&state.pausedOffset<state.text.length?state.pausedOffset:0;state.offset=resume;speakFrom(resume,false)}
 function startContinuous(){if(!state.pdf)return;state.continuous=true;const resume=state.pausedOffset>0&&state.pausedOffset<state.text.length?state.pausedOffset:0;state.offset=resume;updateStatus();if(state.text.trim())speakFrom(resume,true);else advanceContinuous()}
 const speakButton=$('speak');
@@ -127,14 +150,50 @@ speakButton.addEventListener('pointercancel',()=>clearTimeout(state.holdTimer));
 speakButton.addEventListener('pointerleave',()=>clearTimeout(state.holdTimer));
 speakButton.addEventListener('click',()=>{if(state.holdTriggered){state.holdTriggered=false;return}if(state.speaking||state.continuous){stopSpeech(false);return}startSinglePage()});
 $('rateBtn').onclick=()=>{speedIndex=(speedIndex+1)%speeds.length;$('rateBtn').textContent=`${speeds[speedIndex].toFixed(1)}x`;if(state.speaking)speakFrom(state.offset,state.continuous)};
-$('prev').onclick=async()=>{if(state.pdf&&state.page>1){stopSpeech(true);$('translation').textContent='';state.page--;await renderPage();const cached=state.translations.get(state.page);$('translation').textContent=cached||'اضغط «ترجمة» لعرض ترجمة هذه الصفحة.'}};$('next').onclick=async()=>{if(state.pdf&&state.page<state.pdf.numPages){stopSpeech(true);$('translation').textContent='';state.page++;await renderPage();const cached=state.translations.get(state.page);$('translation').textContent=cached||'اضغط «ترجمة» لعرض ترجمة هذه الصفحة.'}};
+$('prev').onclick=async()=>{if(state.pdf&&state.page>1){stopSpeech(true);$('translation').textContent='';cancelTranslation();state.page--;await renderPage();const cached=state.translations.get(state.page);$('translation').textContent=cached||'اضغط «ترجمة» لعرض ترجمة هذه الصفحة.'}};$('next').onclick=async()=>{if(state.pdf&&state.page<state.pdf.numPages){stopSpeech(true);$('translation').textContent='';cancelTranslation();state.page++;await renderPage();const cached=state.translations.get(state.page);$('translation').textContent=cached||'اضغط «ترجمة» لعرض ترجمة هذه الصفحة.'}};
 function applyLayout(){const m=$('layoutSelect').value;$('layout').classList.toggle('side',m==='side');$('pdfPanel').classList.toggle('hidden',m==='translation');$('translationPanel').classList.toggle('hidden',m==='pdf')}$('layoutSelect').onchange=applyLayout;
 $('autoNextBtn').onclick=()=>{state.autoNext=!state.autoNext;$('autoNextBtn').textContent=state.autoNext?'⏭ تلقائي ✓':'⏭ تلقائي';$('autoNextBtn').classList.toggle('primary',state.autoNext)};$('autoNextBtn').classList.toggle('primary',state.autoNext);
 function chunks(text,max=420){const out=[];let rest=text.trim();while(rest.length>max){let cut=Math.max(rest.lastIndexOf('. ',max),rest.lastIndexOf('? ',max),rest.lastIndexOf('! ',max),rest.lastIndexOf(' ',max));if(cut<120)cut=max;out.push(rest.slice(0,cut+1).trim());rest=rest.slice(cut+1).trim()}if(rest)out.push(rest);return out}
-async function translateChunk(t){const r=await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(t)}&langpair=en|ar`,{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json(),v=j?.responseData?.translatedText;if(!v||Number(j?.responseStatus||200)>=400)throw 0;return v}
-$('translate').onclick=async()=>{if(!state.text)return;if(state.translations.has(state.page)){$('translation').textContent=state.translations.get(state.page);if($('layoutSelect').value==='pdf')$('layoutSelect').value='below';applyLayout();return}const b=$('translate');b.disabled=true;b.textContent='…';try{const parts=chunks(state.text),done=[];for(let i=0;i<parts.length;i++){$('translation').textContent=`جاري الترجمة ${i+1}/${parts.length}…`;done.push(await translateChunk(parts[i]))}const result=done.join('\n\n');await savePageTranslation(state.page,result);$('translation').textContent=result;if($('layoutSelect').value==='pdf')$('layoutSelect').value='below';applyLayout()}catch{$('translation').textContent='تعذرت الترجمة الآن. حاول مرة أخرى بعد قليل.'}finally{b.disabled=false;b.textContent='🌐'}};
+function cancelTranslation(showStatus=false){
+  const run=translationRun;if(!run)return;
+  translationRun=null;run.controller.abort();
+  $('translate').disabled=false;$('translate').textContent='🌐';
+  if(showStatus)$('translation').textContent='توقفت الترجمة عند مغادرة الشاشة. اضغط «ترجمة» لإعادة المحاولة.';
+}
+async function translateChunk(t,signal){
+  const r=await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(t)}&langpair=en|ar`,{cache:'no-store',signal,referrerPolicy:'no-referrer'});
+  if(!r.ok)throw Error('translation unavailable');
+  const j=await r.json(),v=j?.responseData?.translatedText;
+  if(!v||Number(j?.responseStatus||200)>=400)throw Error('translation unavailable');
+  return v;
+}
+$('translate').onclick=async()=>{
+  if(!state.text||translationRun)return;
+  const cached=state.translations.get(state.page);
+  if(cached){$('translation').textContent=cached;if($('layoutSelect').value==='pdf')$('layoutSelect').value='below';applyLayout();return}
+  if(!window.confirm('الترجمة تحتاج الإنترنت وترسل نص هذه الصفحة إلى خدمة MyMemory. لا يُرسل الملف نفسه. هل تريد المتابعة؟'))return;
+  const run={controller:new AbortController(),page:state.page,file:state.file,text:state.text};
+  translationRun=run;
+  const current=()=>translationRun===run&&state.page===run.page&&state.file===run.file;
+  const b=$('translate');b.disabled=true;b.textContent='…';
+  if($('layoutSelect').value==='pdf')$('layoutSelect').value='below';
+  applyLayout();
+  try{
+    const parts=chunks(run.text),done=[];
+    for(const [i,part] of parts.entries()){
+      if(!current())return;
+      $('translation').textContent=`جاري الترجمة ${i+1}/${parts.length}…`;
+      done.push(await translateChunk(part,run.controller.signal));
+    }
+    if(!current())return;
+    const result=done.join('\n\n');
+    $('translation').textContent=result;
+    await savePageTranslation(run.page,result);
+  }catch{if(current())$('translation').textContent='تعذرت الترجمة الآن. حاول مرة أخرى بعد قليل.'}
+  finally{if(translationRun===run)cancelTranslation()}
+};
 $('add').onclick=()=>$('file').click();$('replace').onclick=()=>$('file').click();$('file').onchange=e=>{const f=e.target.files?.[0];e.target.value='';if(f)void loadBook(f,1,true)};$('continueBtn').onclick=()=>{if(storedBook)void loadBook(storedBook,lastPage())};$('back').onclick=home;
-window.addEventListener('resize',()=>{clearTimeout(state.resizeTimer);state.resizeTimer=setTimeout(()=>{if(state.pdf&&!$('reader').classList.contains('hidden'))renderPage()},220)});document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeech(false)});window.addEventListener('pagehide',()=>stopSpeech(false));window.addEventListener('beforeunload',()=>stopSpeech(false));if('serviceWorker'in navigator){
+window.addEventListener('resize',()=>{clearTimeout(state.resizeTimer);state.resizeTimer=setTimeout(()=>{if(state.pdf&&!$('reader').classList.contains('hidden'))renderPage()},220)});document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelTranslation(true);stopSpeech(false)}});window.addEventListener('pagehide',()=>{cancelTranslation(true);stopSpeech(false)});if('serviceWorker'in navigator){
   const registration=navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
   let lastCheck=Date.now();
   const refresh=()=>{if(!navigator.onLine||document.hidden||Date.now()-lastCheck<60_000)return;lastCheck=Date.now();registration.then(reg=>reg.update()).catch(()=>{})};

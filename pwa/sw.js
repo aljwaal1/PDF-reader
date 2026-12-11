@@ -1,4 +1,4 @@
-const CACHE='pdf-reader-pwa-v25';
+const CACHE='pdf-reader-pwa-v26';
 const CACHE_PREFIX='pdf-reader-pwa-';
 const ASSETS=['./','index.html','manifest.json','icon.svg'];
 const VENDOR=new Set([
@@ -48,6 +48,7 @@ self.addEventListener('fetch',event=>{
     try{
       const response=await fetch(local?new Request(request,{cache:'no-store'}):request);
       if(response.ok)try{await cache.put(request,response.clone())}catch{}
+      if(response.status>=500)return (await cache.match(request))||(local&&request.mode==='navigate'?(await cache.match('./index.html')):null)||response;
       return response;
     }catch{
       return (await cache.match(request))||
