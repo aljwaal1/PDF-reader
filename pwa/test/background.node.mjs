@@ -12,7 +12,8 @@ function app(fetcher, confirms=true){
  const synth={resume(){},cancel(){},speak(u){voices.push(u.text);}};
  const sandbox={document:{getElementById:element,querySelector:()=>null,addEventListener:(name,fn)=>callbacks[name]=fn},window:{addEventListener:(name,fn)=>callbacks[name]=fn,speechSynthesis:synth,confirm:()=>confirms},navigator:{},AbortController,fetch:fetcher,localStorage:{},speechSynthesis:synth,SpeechSynthesisUtterance:function (text){this.text=text},clearTimeout,setTimeout};
  vm.runInNewContext(source,sandbox);
- Object.assign(sandbox.app.state,{pdf:{numPages:3},page:1,text:'This is a private reading sample.'});
+ const file={name:'private.pdf',size:128,lastModified:1};
+ Object.assign(sandbox.app.state,{pdf:{numPages:3},file,page:1,text:'This is a private reading sample.',textIdentity:{file,page:1,seq:0}});
  return {...sandbox.app,element,callbacks,voices};
 }
 test('reading aloud does not send PDF text to the translation service',async()=>{
@@ -49,4 +50,27 @@ test('a temporary server error serves the installed reader shell',async()=>{
  });
  const request={url:'https://test.local/pwa/',mode:'navigate',method:'GET'};
  assert.equal(await new Promise(resolve=>events.fetch({request,respondWith:resolve})),shell);
+});
+
+test('navigation immediately invalidates previous text, including when rendering fails',async()=>{
+ let calls=0,rejectPage;
+ const a=app(async()=>{calls++;return {ok:true,json:async()=>({responseData:{translatedText:'wrong page'}})};});
+ a.state.pdf.getPage=()=>new Promise((_resolve,reject)=>{rejectPage=reject});
+ const navigation=a.element('next').onclick();
+ assert.equal(a.state.page,2);
+ await a.element('translate').onclick();
+ a.speakFrom();
+ assert.equal(calls,0,'never export text belonging to the previous page');
+ assert.deepEqual(a.voices,[]);
+ rejectPage(Error('page unavailable'));
+ await navigation;
+ await a.element('translate').onclick();
+ assert.equal(calls,0,'never export stale text when extraction fails');
+});
+test('translation refuses text after a file changes even on the same page',async()=>{
+ let calls=0;
+ const a=app(async()=>{calls++;return {ok:true,json:async()=>({responseData:{translatedText:'wrong book'}})};});
+ a.state.file={name:'replacement.pdf'};
+ await a.element('translate').onclick();
+ assert.equal(calls,0,'never export text belonging to the previous book');
 });
