@@ -1,4 +1,4 @@
-const CACHE='pdf-reader-pwa-v27';
+const CACHE='pdf-reader-pwa-v28';
 const CACHE_PREFIX='pdf-reader-pwa-';
 const ASSETS=['./','index.html','manifest.json','icon.svg'];
 const VENDOR=new Set([
