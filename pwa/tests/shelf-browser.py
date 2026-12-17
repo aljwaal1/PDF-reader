@@ -1,0 +1,50 @@
+from functools import partial
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+from threading import Thread
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+from reportlab.pdfgen.canvas import Canvas
+import base64, os, tempfile
+tmp=tempfile.TemporaryDirectory()
+root=Path(tmp.name)
+repo=Path(__file__).resolve().parents[2]
+pdfs=[root/'legacy-ledger.pdf',root/'new-audit.pdf']
+for n,path in enumerate(pdfs):
+ can=Canvas(str(path))
+ for m in range(1,4):
+  can.drawString(100,650,f'Book {n} page {m}, accounting and audit examples')
+  can.showPage()
+ can.save()
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=repo))
+Thread(target=server.serve_forever,daemon=True).start()
+base=f'http://127.0.0.1:{server.server_port}/'
+seed=base64.b64encode(pdfs[0].read_bytes()).decode()
+with sync_playwright() as p:
+ b=p.chromium.launch(**({'executable_path':os.environ['CHROMIUM_EXEC']} if os.environ.get('CHROMIUM_EXEC') else {}),args=['--no-sandbox'])
+ for w in [320,390]:
+  ctx=b.new_context(viewport={'width':w,'height':820},is_mobile=True,has_touch=True);pg=ctx.new_page();errors=[]; requests=[]
+  pg.on('pageerror',lambda e:errors.append(str(e)));pg.on('request',lambda req:requests.append(req.url))
+  pg.route(base+'seed',lambda r:r.fulfill(body='<!doctype html><title>seed</title>',content_type='text/html'))
+  pg.goto(base+'seed')
+  pg.evaluate('''(b64)=>new Promise((ok,no)=>{const r=indexedDB.open('pdf-reader',1);r.onupgradeneeded=()=>r.result.createObjectStore('books');r.onerror=()=>no(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('books','readwrite'),store=tx.objectStore('books'),bytes=Uint8Array.from(atob(b64),x=>x.charCodeAt(0));store.put(new File([bytes],'legacy-ledger.pdf',{type:'application/pdf',lastModified:1}),'current');store.put('ملاحظة سابقة',JSON.stringify(['page-note-v1','legacy-ledger.pdf',bytes.length,1,2]));localStorage.lastPage=2;tx.oncomplete=()=>{db.close();ok()}}})''',seed)
+  pg.goto(base+'pwa/');pg.wait_for_function('!!navigator.serviceWorker.controller')
+  expect(pg.locator('#bookShelf li')).to_have_count(1)
+  pg.locator('#continueBtn').click();expect(pg.locator('#pageBadge')).to_have_text('2 / 3');expect(pg.locator('#translation')).to_contain_text('ملاحظة سابقة')
+  ctx.set_offline(True)
+  pg.locator('#file').set_input_files(str(pdfs[1]));expect(pg.locator('#readerName')).to_have_text('new-audit.pdf');expect(pg.locator('#pageBadge')).to_have_text('1 / 3');expect(pg.locator('#pageBadge')).to_be_enabled()
+  pg.locator('#next').click();expect(pg.locator('#pageBadge')).to_have_text('2 / 3');expect(pg.locator('#pageBadge')).to_be_enabled()
+  pg.locator('#next').click();expect(pg.locator('#pageBadge')).to_have_text('3 / 3');expect(pg.locator('#pageBadge')).to_be_enabled()
+  pg.locator('#translate').click();pg.locator('#noteEditor').fill('ملاحظة كتاب التدقيق');pg.locator('#noteForm button[type=submit]').click();expect(pg.locator('#translation')).to_contain_text('ملاحظة كتاب التدقيق')
+  pg.locator('#back').click();expect(pg.locator('#bookShelf li')).to_have_count(2)
+  pg.locator('#shelfSearch').fill('legacy');expect(pg.locator('#bookShelf li:visible')).to_have_count(1)
+  pg.get_by_role('button',name='فتح legacy-ledger.pdf').click();expect(pg.locator('#pageBadge')).to_have_text('2 / 3');expect(pg.locator('#translation')).to_contain_text('ملاحظة سابقة')
+  pg.reload(wait_until='domcontentloaded');expect(pg.locator('#bookShelf li')).to_have_count(2)
+  pg.get_by_role('button',name='فتح new-audit.pdf').click();expect(pg.locator('#pageBadge')).to_have_text('3 / 3');expect(pg.locator('#translation')).to_contain_text('ملاحظة كتاب التدقيق')
+  pg.locator('#file').set_input_files(str(pdfs[1]));expect(pg.locator('#pageBadge')).to_have_text('3 / 3');expect(pg.locator('#pageBadge')).to_be_enabled()
+  pg.locator('#back').click();expect(pg.locator('#bookShelf li')).to_have_count(2)
+  assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+  assert not errors,errors
+  assert all(x.startswith(base) for x in requests),requests
+  print('PASS',w,'legacy DB migration with old note, 2 distinct PDFs, filter, independent page & note, idempotent import, reload offline',flush=True)
+  ctx.close()
+ b.close()

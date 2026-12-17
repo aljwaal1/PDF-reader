@@ -1,6 +1,6 @@
-const CACHE='pdf-reader-pwa-v28-local';
+const CACHE='pdf-reader-pwa-v29-library';
 const CACHE_PREFIX='pdf-reader-pwa-';
-const ASSETS=['./','index.html','manifest.json','icon.svg','theme.css','inline-highlight.js','vendor/pdf/pdf.min.mjs','vendor/pdf/pdf.worker.min.mjs'];
+const ASSETS=['./','index.html','manifest.json','icon.svg','theme.css','pdf-shelf.js','inline-highlight.js','vendor/pdf/pdf.min.mjs','vendor/pdf/pdf.worker.min.mjs'];
 
 async function clearOldCaches(){
   const keys=await caches.keys();
