@@ -4,9 +4,9 @@ const PdfShelf = (() => {
   const maxBytes = 64 * 1024 * 1024;
   const cleanPage = value => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 1;
   const open=()=>new Promise((resolve,reject)=>{
-    const r=indexedDB.open('pdf-reader',2);
+    const r=indexedDB.open('pdf-reader-shelf',1);
     r.onupgradeneeded=()=>{
-      for (const name of ['books',...stores]) if(!r.result.objectStoreNames.contains(name))r.result.createObjectStore(name);
+      for (const name of stores) if(!r.result.objectStoreNames.contains(name))r.result.createObjectStore(name);
     };
     let settled=false;
     r.onsuccess=()=>{const db=r.result;if(settled){db.close();return}db.onversionchange=()=>db.close();settled=true;resolve(db)};
@@ -42,17 +42,28 @@ const PdfShelf = (() => {
   }
   const list=()=>transact(['shelf'],'readonly',async t=>(await request(t.objectStore('shelf').getAll())).sort((a,b)=>b.updated-a.updated||a.name.localeCompare(b.name,'ar')));
   async function get(id){
-    return transact(['shelf','shelf-files','books'],'readonly',async t=>{
+    const item=await transact(stores,'readonly',async t=>{
       const meta=await request(t.objectStore('shelf').get(id));
       if(!meta)return null;
-      const file=await request(meta.legacy?t.objectStore('books').get('current'):t.objectStore('shelf-files').get(id));
-      return file?{meta,file}:null;
+      const file=meta.legacy?null:await request(t.objectStore('shelf-files').get(id));
+      return {meta,file};
     });
+    if(item?.meta?.legacy){
+      const db=await openLegacy();
+      try{item.file=await request(db.transaction('books').objectStore('books').get('current'))}finally{db.close()}
+    }
+    return item?.file?item:null;
   }
+  const openLegacy=()=>new Promise((ok,fail)=>{
+    const r=indexedDB.open('pdf-reader',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('books');
+    r.onsuccess=()=>ok(r.result);
+    r.onerror=()=>fail(r.error);
+  });
   const remember=(id,page)=>transact(['shelf'],'readwrite',async t=>{
     const s=t.objectStore('shelf'),item=await request(s.get(id));
     if(item)s.put({...item,page:cleanPage(page),updated:Date.now()},id);
   });
-  return {open,importBook,list,get,remember,cleanPage,maxBytes};
+  return {openLegacy,importBook,list,get,remember,cleanPage,maxBytes};
 })();
 if(typeof module==='object'&&module.exports)module.exports=PdfShelf;

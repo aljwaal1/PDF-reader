@@ -43,6 +43,7 @@ with sync_playwright() as p:
   pg.locator('#file').set_input_files(str(pdfs[1]));expect(pg.locator('#pageBadge')).to_have_text('3 / 3');expect(pg.locator('#pageBadge')).to_be_enabled()
   pg.locator('#back').click();expect(pg.locator('#bookShelf li')).to_have_count(2)
   assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+  assert pg.evaluate("() => new Promise((ok, no)=>{const r=indexedDB.open('pdf-reader',1);r.onsuccess=()=>{const db=r.result;ok(db.version===1);db.close()};r.onerror=()=>no(r.error)})")
   assert not errors,errors
   assert all(x.startswith(base) for x in requests),requests
   print('PASS',w,'legacy DB migration with old note, 2 distinct PDFs, filter, independent page & note, idempotent import, reload offline',flush=True)

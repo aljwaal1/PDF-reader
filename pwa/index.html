@@ -25,7 +25,7 @@ const state={pdf:null,page:1,file:null,bookId:null,legacyBook:false,text:'',word
 const speeds=[.5,.7,.8,.9,1,1.2,1.5,2];let speedIndex=4,bookGeneration=0,activeRenderTask=null;
 const norm=s=>(s||'').replace(/\s+/g,' ').trim();
 function show(id){state.renderSeq++;activeRenderTask?.cancel();activeRenderTask=null;if(id==='home')bookGeneration++;$('pageBadge').disabled=true;if($('jumpDialog').open)$('jumpDialog').close();if($('noteDialog').open)$('noteDialog').close();$('home').classList.toggle('hidden',id!=='home');$('reader').classList.toggle('hidden',id!=='reader')}
-const openDb=()=>PdfShelf.open();
+const openDb=()=>PdfShelf.openLegacy();
 async function dbPut(k,v){const db=await openDb();await new Promise((ok,fail)=>{const t=db.transaction('books','readwrite');t.objectStore('books').put(v,k);t.oncomplete=ok;t.onerror=()=>fail(t.error)});db.close()}
 async function dbGet(k){const db=await openDb();const v=await new Promise((ok,fail)=>{const r=db.transaction('books').objectStore('books').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error)});db.close();return v}
 function translationStoreKey(){const f=state.file;return f?`translations:${f.name}:${f.size}:${f.lastModified||0}`:''}
