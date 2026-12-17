@@ -1,4 +1,4 @@
-const CACHE='pdf-reader-pwa-v29-library';
+const CACHE='pdf-reader-pwa-v30-validated-import';
 const CACHE_PREFIX='pdf-reader-pwa-';
 const ASSETS=['./','index.html','manifest.json','icon.svg','theme.css','pdf-shelf.js','inline-highlight.js','vendor/pdf/pdf.min.mjs','vendor/pdf/pdf.worker.min.mjs'];
 

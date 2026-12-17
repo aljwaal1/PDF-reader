@@ -86,7 +86,32 @@ async function home(){
 async function openSaved(id){
  const token=++shelfOpening;try{const item=await PdfShelf.get(id);if(token!==shelfOpening)return;if(!item)throw new Error('الملف المحلي غير متاح.');await loadBook(item.file,item.meta.page,item.meta.id,item.meta.legacy)}catch(e){if(token===shelfOpening)$('shelfStatus').textContent=e.message||'تعذر فتح الملف.'}
 }
-async function loadBook(f,start=1,id=null,legacy=false){const booked=++bookGeneration;stopSpeech(false);const old=state.pdf;state.pdf=null;old?.destroy().catch(()=>{});state.file=f;state.bookId=id;state.legacyBook=legacy;show('reader');$('readerName').textContent=f.name;$('readerStatus').textContent='جارٍ فتح الكتاب…';try{const data=await f.arrayBuffer();if(booked!==bookGeneration)return;const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);const pdf=await pdfjsLib.getDocument({data,disableFontFace:isIOS,useSystemFonts:!isIOS,isEvalSupported:false}).promise;if(booked!==bookGeneration){await pdf.destroy();return}state.pdf=pdf;state.page=Math.min(Math.max(1,start),state.pdf.numPages);state.translations.clear();if(legacy)await loadSavedTranslations();if(booked===bookGeneration)await renderPage()}catch{if(booked!==bookGeneration)return;$('readerStatus').textContent='تعذر فتح الكتاب';$('pdfWrap').innerHTML='<div class="loading">تعذر فتح ملف PDF.</div>'}}
+async function decodePdf(data,{firstPage=false}={}){
+  const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const task=pdfjsLib.getDocument({data,disableFontFace:isIOS,useSystemFonts:!isIOS,isEvalSupported:false});
+  try{
+    const document=await task.promise;
+    if(firstPage)await document.getPage(1);
+    return document;
+  }catch(error){
+    await task.destroy().catch(()=>{});
+    throw error;
+  }
+}
+async function loadBook(f,start=1,id=null,legacy=false,prepared=null){
+  const booked=++bookGeneration;stopSpeech(false);
+  const old=state.pdf;state.pdf=null;old?.destroy().catch(()=>{});
+  state.file=f;state.bookId=id;state.legacyBook=legacy;
+  show('reader');$('readerName').textContent=f.name;$('readerStatus').textContent='جارٍ فتح الكتاب…';
+  try{
+    let pdf=prepared;
+    if(!pdf){const data=await f.arrayBuffer();if(booked!==bookGeneration)return;pdf=await decodePdf(data)}
+    if(booked!==bookGeneration){await pdf.destroy();return}
+    state.pdf=pdf;state.page=Math.min(Math.max(1,start),pdf.numPages);
+    state.translations.clear();if(legacy)await loadSavedTranslations();
+    if(booked===bookGeneration)await renderPage();
+  }catch{if(booked===bookGeneration){$('readerStatus').textContent='تعذر فتح الكتاب';$('pdfWrap').innerHTML='<div class="loading">تعذر فتح ملف PDF.</div>'}}
+}
 function rectOf(el){const r=el.getBoundingClientRect();return{x:r.left,y:r.top,w:r.width,h:r.height,cx:r.left+r.width/2,cy:r.top+r.height/2}}
 function sameVisual(a,b){return Math.abs(a.x-b.x)<2.5&&Math.abs(a.y-b.y)<2.5&&Math.abs(a.w-b.w)<4&&Math.abs(a.h-b.h)<4}
 function isPageMarker(item,bounds){const text=norm(item.text).replace(/[–—]/g,'-');if(!/^(?:page\s*)?-?\s*\d{1,4}\s*-?$/i.test(text)&&!/^page$/i.test(text))return false;const rel=(item.cy-bounds.top)/Math.max(1,bounds.height);return rel<.055||rel>.935}
@@ -136,9 +161,25 @@ $('file').onchange=async event=>{
  const f=event.target.files?.[0];event.target.value='';if(!f)return;
  const token=++shelfOpening;
  const currentStatus=$('reader').classList.contains('hidden')?$('shelfStatus'):$('readerStatus');
- currentStatus.textContent='جارٍ حفظ الكتاب على الجهاز…';
- try{const meta=await PdfShelf.importBook(f);if(token!==shelfOpening)return;const stored=await PdfShelf.get(meta.id);if(token!==shelfOpening)return;if(!stored)throw new Error('تعذّر التحقق من الملف بعد الحفظ.');await loadBook(stored.file,meta.page,meta.id,meta.legacy)}
- catch(error){if(token===shelfOpening)currentStatus.textContent=error.message||'تعذر حفظ الملف. الملفات السابقة لم تتغير.'}
+ const stillCurrent=()=>token===shelfOpening;
+ let prepared=null;
+ currentStatus.textContent='جارٍ التحقق من ملف PDF…';
+ try{
+  const meta=await PdfShelf.importBook(f,{stillCurrent,validate:async data=>{
+   try{prepared=await decodePdf(data,{firstPage:true})}
+   catch(error){throw new Error(error?.name==='PasswordException'
+    ? 'لم يُحفظ الملف: ملف PDF محمي بكلمة مرور. اختر نسخة غير محمية.'
+    : 'لم يُحفظ الملف: تعذّر قراءة ملف PDF. اختر نسخة سليمة.')}
+   if(stillCurrent())currentStatus.textContent='جارٍ حفظ الكتاب على الجهاز…';
+  }});
+  if(!meta||!stillCurrent())return;
+  const stored=await PdfShelf.get(meta.id);
+  if(!stillCurrent())return;
+  if(!stored)throw new Error('تعذّر التحقق من الملف بعد الحفظ.');
+  const pdf=prepared;prepared=null;
+  await loadBook(stored.file,meta.page,meta.id,meta.legacy,pdf);
+ }catch(error){if(stillCurrent())currentStatus.textContent=error.message||'تعذر حفظ الملف. الملفات السابقة لم تتغير.'}
+ finally{if(prepared)await prepared.destroy().catch(()=>{})}
 };
 $('continueBtn').onclick=()=>{if(lastBook)openSaved(lastBook)};$('back').onclick=home;
 window.addEventListener('resize',()=>{clearTimeout(state.resizeTimer);state.resizeTimer=setTimeout(()=>{if(state.pdf&&!$('reader').classList.contains('hidden'))renderPage()},220)});document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeech(false)});window.addEventListener('pagehide',()=>stopSpeech(false));window.addEventListener('beforeunload',()=>stopSpeech(false));if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js');home();

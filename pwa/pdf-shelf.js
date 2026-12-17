@@ -25,14 +25,25 @@ const PdfShelf = (() => {
       return result;
     }finally{db.close()}
   }
-  async function importBook(file,{legacy=false,page=1}={}){
+  async function importBook(file,{legacy=false,page=1,validate,stillCurrent=()=>true}={}){
     if(!(file instanceof Blob)||file.size===0||(!legacy&&file.size>maxBytes))throw new Error('اختر ملف PDF غير فارغ بحجم لا يتجاوز 64 ميغابايت.');
     const signature=new TextDecoder().decode(await file.slice(0,1024).arrayBuffer());
     if(!signature.includes('%PDF-'))throw new Error('الملف المحدد ليس PDF صالحًا.');
-    const id=legacy&&file.size>maxBytes?'legacy-existing':Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+    const largeLegacy=legacy&&file.size>maxBytes;
+    const data=largeLegacy?null:await file.arrayBuffer();
+    if(!stillCurrent())return null;
+    const id=largeLegacy?'legacy-existing':Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+    if(!stillCurrent())return null;
+    if(!legacy){
+      // Recognition of a PDF header alone cannot make a book readable.
+      if(typeof validate!=='function')throw new Error('لم يُحفظ الملف: تعذّر التحقق منه.');
+      await validate(data);
+      if(!stillCurrent())return null;
+    }
     return transact(stores,'readwrite',async t=>{
       const meta=t.objectStore('shelf');
       const old=await request(meta.get(id));
+      if(!stillCurrent())return null;
       if(old)return old;
       const next={id,name:String(file.name||'كتاب PDF'),size:file.size,page:cleanPage(page),updated:Date.now(),legacy};
       if(!legacy)t.objectStore('shelf-files').put(file,id);
