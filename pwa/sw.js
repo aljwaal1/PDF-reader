@@ -1,6 +1,6 @@
-const CACHE='pdf-reader-pwa-v27';
+const CACHE='pdf-reader-pwa-v28-local';
 const CACHE_PREFIX='pdf-reader-pwa-';
-const ASSETS=['./','index.html','manifest.json','icon.svg'];
+const ASSETS=['./','index.html','manifest.json','icon.svg','theme.css','inline-highlight.js','vendor/pdf/pdf.min.mjs','vendor/pdf/pdf.worker.min.mjs'];
 
 async function clearOldCaches(){
   const keys=await caches.keys();
@@ -38,21 +38,14 @@ self.addEventListener('message',e=>{
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
   const u=new URL(e.request.url);
-  const sameOrigin=u.origin===location.origin;
-
+  const base=new URL(self.registration.scope);
+  if(u.origin!==base.origin||!u.pathname.startsWith(base.pathname))return;
+  const shell=ASSETS.map(asset=>new URL(asset,base).pathname);
+  if(!shell.includes(u.pathname))return;
   e.respondWith((async()=>{
-    try{
-      // Always ask the network for the newest local PWA shell instead of
-      // allowing Safari/Chrome HTTP cache to keep an older index/service file.
-      const request=sameOrigin?new Request(e.request,{cache:'no-store'}):e.request;
-      const resp=await fetch(request);
-      if(sameOrigin&&resp.ok){
-        const copy=resp.clone();
-        caches.open(CACHE).then(c=>c.put(e.request,copy));
-      }
-      return resp;
-    }catch{
-      return (await caches.match(e.request))||(await caches.match('./'));
-    }
+    const cache=await caches.open(CACHE);
+    const cached=await cache.match(new URL(u.pathname,base).href);
+    if(cached)return cached;
+    return fetch(e.request);
   })());
 });
