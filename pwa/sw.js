@@ -15,7 +15,7 @@ const ASSETS = new Set(['index.html','manifest.json','icon.svg','theme.css',
 self.addEventListener('install', event => {
  event.waitUntil((async()=>{
   const cache = await caches.open(CACHE);
-  await cache.addAll([...ASSETS].map(url=>new Request(url,{cache:'reload',credentials:'omit'})));
+  await cache.addAll([...ASSETS].map(url=>new Request(url,{cache:'reload',credentials:'same-origin'})));
  })());
 });
 // First installation activates normally. Updates wait unless requested explicitly, or old clients close.
