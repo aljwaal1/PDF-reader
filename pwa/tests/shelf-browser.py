@@ -5,6 +5,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 from reportlab.pdfgen.canvas import Canvas
 import base64, os, tempfile
+from urllib.parse import urlsplit
 tmp=tempfile.TemporaryDirectory()
 root=Path(tmp.name)
 repo=Path(__file__).resolve().parents[2]
@@ -22,14 +23,27 @@ can.showPage()
 can.save()
 invalid=root/'broken-header.pdf'
 invalid.write_bytes(b'%PDF-1.7\nThis file has no PDF objects and cannot open.')
-server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=repo))
+class ReaderServer(SimpleHTTPRequestHandler):
+ worker_version = None
+ def do_GET(self):
+  if self.worker_version and urlsplit(self.path).path == '/pwa/sw.js':
+   raw=(repo/'pwa'/'sw.js').read_text().replace('v31-ios-foundation',self.worker_version).encode()
+   self.send_response(200)
+   self.send_header('Content-Type','application/javascript')
+   self.send_header('Cache-Control','no-store')
+   self.end_headers()
+   self.wfile.write(raw)
+   return
+  super().do_GET()
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(ReaderServer,directory=repo))
 Thread(target=server.serve_forever,daemon=True).start()
 base=f'http://127.0.0.1:{server.server_port}/'
 seed=base64.b64encode(pdfs[0].read_bytes()).decode()
 with sync_playwright() as p:
  b=p.chromium.launch(**({'executable_path':os.environ['CHROMIUM_EXEC']} if os.environ.get('CHROMIUM_EXEC') else {}),args=['--no-sandbox'])
  for w in [320,390]:
-  ctx=b.new_context(viewport={'width':w,'height':820},is_mobile=True,has_touch=True);pg=ctx.new_page();errors=[]; requests=[]
+  ReaderServer.worker_version=None
+  ctx=b.new_context(viewport={'width':w,'height':820},is_mobile=True,has_touch=True,color_scheme='dark');pg=ctx.new_page();errors=[]; requests=[]
   pg.on('pageerror',lambda e:errors.append(str(e)));pg.on('request',lambda req:requests.append(req.url))
   pg.route(base+'seed',lambda r:r.fulfill(body='<!doctype html><title>seed</title>',content_type='text/html'))
   pg.goto(base+'seed')
@@ -68,6 +82,32 @@ with sync_playwright() as p:
   assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
   assert pg.evaluate("() => new Promise((ok, no)=>{const r=indexedDB.open('pdf-reader',1);r.onsuccess=()=>{const db=r.result;ok(db.version===1);db.close()};r.onerror=()=>no(r.error)})")
   assert pg.evaluate('''() => new Promise((ok,no)=>{const r=indexedDB.open('pdf-reader-shelf',1);r.onerror=()=>no(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction(['shelf','shelf-files']);const a=tx.objectStore('shelf').getAll(),b=tx.objectStore('shelf-files').count();tx.oncomplete=()=>{db.close();ok(a.result.length===2&&b.result===1&&a.result.every(row=>row.name!=='broken-header.pdf'))};tx.onabort=()=>no(tx.error)}})''')
+  ctx.set_offline(False)
+  pg.get_by_role('button',name='فتح new-audit.pdf').click()
+  expect(pg.locator('#pageBadge')).to_be_enabled()
+  assert pg.locator('#layoutSelect').evaluate('(el)=>parseFloat(getComputedStyle(el).fontSize) >= 16')
+  assert pg.locator('body').evaluate("(el)=>getComputedStyle(el).backgroundColor==='rgb(16, 24, 39)'")
+  assert pg.locator('link[rel=apple-touch-icon]').get_attribute('sizes')=='180x180'
+  pg.locator('#translate').click()
+  pg.locator('#noteEditor').fill('مسودة مفتوحة قبل التحديث')
+  peer=ctx.new_page()
+  peer.goto(base+'pwa/')
+  peer.wait_for_function("!!navigator.serviceWorker.controller")
+  pg.evaluate("caches.open('different-app-cache')")
+  ReaderServer.worker_version='v32-test-update'
+  peer.evaluate("async ()=> (await navigator.serviceWorker.getRegistration()).update()")
+  peer.get_by_role('button',name='تفعيل التحديث').click()
+  expect(pg.locator('#readerUpdate')).to_contain_text('تم تفعيل التحديث')
+  expect(pg.locator('#noteEditor')).to_have_value('مسودة مفتوحة قبل التحديث')
+  pg.locator('#noteForm button[type=submit]').click()
+  expect(pg.locator('#translation')).to_contain_text('مسودة مفتوحة قبل التحديث')
+  assert pg.evaluate("async ()=> (await caches.keys()).includes('different-app-cache')")
+  ctx.set_offline(True)
+  pg.get_by_role('button',name='إعادة تحميل').click()
+  expect(pg.locator('#bookShelf li')).to_have_count(2)
+  pg.get_by_role('button',name='فتح new-audit.pdf').click()
+  expect(pg.locator('#translation')).to_contain_text('مسودة مفتوحة قبل التحديث')
+  print('PASS',w,'dark mode, 16px select, icon, update between tabs, no forced reload, saved note offline',flush=True)
   assert not errors,errors
   assert all(x.startswith(base) for x in requests),requests
   print('PASS',w,'invalid and password-protected PDFs rejected before saving; legacy DB migration with old note, 2 distinct PDFs, filter, independent page & note, idempotent import, reload offline',flush=True)

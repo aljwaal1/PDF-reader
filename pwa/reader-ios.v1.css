@@ -1,0 +1,26 @@
+/* Shared theme tokens with reader-specific surfaces. Keep PDF page whites intact. */
+body.explapp-shell { padding: 0; background: var(--bg); color: var(--text); }
+.explapp-shell .reader { min-block-size: 100vh; min-block-size: 100dvh; }
+.explapp-shell .home {
+ padding-inline: max(16px, env(safe-area-inset-right), env(safe-area-inset-left));
+ padding-bottom: max(36px, env(safe-area-inset-bottom));
+}
+.explapp-shell .readerHead, .explapp-shell .readerMain, .explapp-shell .dock {
+ padding-inline: max(7px, env(safe-area-inset-right), env(safe-area-inset-left));
+}
+.explapp-shell .toolbar select { font-size: 16px; min-block-size: 44px; min-inline-size: 0; }
+.explapp-shell .readerHead .btn, .explapp-shell .dock .btn { min-height:44px; }
+.explapp-shell .readerHead, .explapp-shell .dock, .explapp-shell .readingHud,
+.explapp-shell #jumpDialog { background:var(--card); color:var(--text); }
+#readerUpdate { position:relative; z-index:46; margin:8px max(8px,env(safe-area-inset-right),env(safe-area-inset-left)) 0; }
+#readerUpdate p { margin:.2rem 0 .4rem; }
+.explapp-shell .explapp-toast { bottom:calc(115px + env(safe-area-inset-bottom)); }
+@media (prefers-color-scheme: dark) {
+ body.explapp-shell {
+  --bg:#101827; --card:#19253a; --text:#eff5ff; --muted:#bcc9dd;
+  --line:#53657f; --accent:#9ec6ff; --accentSoft:#263b57; --reader:#111a2a;
+ }
+ .explapp-shell .primary,.explapp-shell .logo { color:#13233c; }
+ .explapp-shell #jumpError,.explapp-shell #noteError { color:#ffb4ac!important; }
+ .explapp-shell .hudArabic { background:var(--accentSoft); }
+}

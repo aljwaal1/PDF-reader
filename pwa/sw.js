@@ -1,51 +1,50 @@
-const CACHE='pdf-reader-pwa-v30-validated-import';
-const CACHE_PREFIX='pdf-reader-pwa-';
-const ASSETS=['./','index.html','manifest.json','icon.svg','theme.css','pdf-shelf.js','inline-highlight.js','vendor/pdf/pdf.min.mjs','vendor/pdf/pdf.worker.min.mjs'];
-
-async function clearOldCaches(){
+/* Copy to sw.js; customize these values and increment VERSION for every deploy.
+   Serve only within this app's scope. Keep real versioned URLs for CSS/JS across releases. */
+const APP_ID = 'pdf-reader-ios';
+const VERSION = 'v31-ios-foundation';
+const SCOPE = new URL(self.registration.scope);
+const PREFIX = 'explapp-web:' + SCOPE.href + ':' + APP_ID + ':';
+const CACHE = PREFIX + VERSION;
+// Keep the demo intact; replace this build-time list with your app's public offline shell.
+const ENTRY = new URL('index.html', SCOPE).href;
+const NAV_PATHS = new Set([SCOPE.pathname, new URL(ENTRY).pathname]);
+const ASSETS = new Set(['index.html','manifest.json','icon.svg','theme.css',
+ 'pdf-shelf.js','inline-highlight.js','vendor/pdf/pdf.min.mjs','vendor/pdf/pdf.worker.min.mjs',
+ 'explapp-base.v1.css','explapp-ui.v1.mjs','reader-ios.v1.css','apple-touch-icon.png'
+].map(s=>new URL(s,SCOPE).href));
+self.addEventListener('install', event => {
+ event.waitUntil((async()=>{
+  const cache = await caches.open(CACHE);
+  await cache.addAll([...ASSETS].map(url=>new Request(url,{cache:'reload',credentials:'omit'})));
+ })());
+});
+// First installation activates normally. Updates wait unless requested explicitly, or old clients close.
+self.addEventListener('message', event => {
+ if (!event.source?.id) return;
+ if (event.data?.type !== 'EXPLAPP_VERSION' &&
+    !(event.data?.type === 'EXPLAPP_ACTIVATE' && event.data.version === VERSION)) return;
+ event.waitUntil((async()=>{
+  const client = await self.clients.get(event.source.id);
+  if (!client || !client.url.startsWith(SCOPE.href)) return;
+  if (event.data.type === 'EXPLAPP_VERSION') event.ports[0]?.postMessage({version:VERSION});
+  else await self.skipWaiting();
+ })());
+});
+self.addEventListener('activate', event => {
+ event.waitUntil((async()=>{
   const keys=await caches.keys();
-  await Promise.all(keys.filter(k=>k.startsWith(CACHE_PREFIX)&&k!==CACHE).map(k=>caches.delete(k)));
-}
-
-async function clearAllPwaCaches(){
-  const keys=await caches.keys();
-  await Promise.all(keys.filter(k=>k.startsWith(CACHE_PREFIX)).map(k=>caches.delete(k)));
-}
-
-self.addEventListener('install',e=>{
-  self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));
+  await Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)));
+  await self.clients.claim();
+ })());
 });
-
-self.addEventListener('activate',e=>{
-  e.waitUntil((async()=>{
-    await clearOldCaches();
-    await self.clients.claim();
-  })());
-});
-
-self.addEventListener('message',e=>{
-  if(e.data?.type==='CLEAR_PWA_CACHE'){
-    e.waitUntil((async()=>{
-      await clearAllPwaCaches();
-      await caches.open(CACHE).then(c=>c.addAll(ASSETS));
-      const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-      for(const client of clients) client.postMessage({type:'PWA_CACHE_CLEARED'});
-    })());
-  }
-});
-
-self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET')return;
-  const u=new URL(e.request.url);
-  const base=new URL(self.registration.scope);
-  if(u.origin!==base.origin||!u.pathname.startsWith(base.pathname))return;
-  const shell=ASSETS.map(asset=>new URL(asset,base).pathname);
-  if(!shell.includes(u.pathname))return;
-  e.respondWith((async()=>{
-    const cache=await caches.open(CACHE);
-    const cached=await cache.match(new URL(u.pathname,base).href);
-    if(cached)return cached;
-    return fetch(e.request);
-  })());
+self.addEventListener('fetch', event => {
+ const req=event.request;
+ if (req.method!=='GET') return;
+ const url=new URL(req.url);
+ if (url.origin!==SCOPE.origin || !url.pathname.startsWith(SCOPE.pathname)) return;
+ if (req.mode==='navigate' && NAV_PATHS.has(url.pathname)) {
+  event.respondWith((async()=> (await (await caches.open(CACHE)).match(ENTRY)) || fetch(req))());
+ } else if (req.mode!=='navigate' && !req.headers?.has('range') && ASSETS.has(url.href)) {
+  event.respondWith((async()=> (await (await caches.open(CACHE)).match(url.href)) || fetch(req))());
+ }
 });
