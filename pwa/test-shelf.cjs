@@ -1,11 +1,11 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
 const get=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
-test('multi-book reader retains original legacy store and uses a separate metadata and file store',()=>{
+test('multi-book reader isolates trial storage and uses a separate metadata and file store',()=>{
  const html=get('index.html'), mod=get('pdf-shelf.js');
  assert.match(html,/id="bookShelf"/);
- assert.match(mod,/indexedDB\.open\('pdf-reader-shelf',1\)/);
+ assert.match(mod,/indexedDB\.open\('explapp-trial-pdf-reader-shelf',1\)/);
  assert.match(mod,/\['shelf','shelf-files'\]/);
- assert.match(html,/dbGet\('current'\)/);
+ assert.doesNotMatch(html,/dbGet\('current'\)/);
  assert.match(get('sw.js'),/pdf-shelf\.js/);
 });
 test('valid restored pages must be positive safe integers',()=>{

@@ -4,7 +4,7 @@ const PdfShelf = (() => {
   const maxBytes = 64 * 1024 * 1024;
   const cleanPage = value => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 1;
   const open=()=>new Promise((resolve,reject)=>{
-    const r=indexedDB.open('pdf-reader-shelf',1);
+    const r=indexedDB.open('explapp-trial-pdf-reader-shelf',1);
     r.onupgradeneeded=()=>{
       for (const name of stores) if(!r.result.objectStoreNames.contains(name))r.result.createObjectStore(name);
     };
@@ -66,7 +66,7 @@ const PdfShelf = (() => {
     return item?.file?item:null;
   }
   const openLegacy=()=>new Promise((ok,fail)=>{
-    const r=indexedDB.open('pdf-reader',1);
+    const r=indexedDB.open('explapp-trial-pdf-reader-notes',1);
     r.onupgradeneeded=()=>r.result.createObjectStore('books');
     r.onsuccess=()=>ok(r.result);
     r.onerror=()=>fail(r.error);

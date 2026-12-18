@@ -1,11 +1,19 @@
 {
-  "name":"PDF Reader",
-  "short_name":"PDF Reader",
-  "start_url":"./",
-  "scope":"./",
-  "display":"standalone",
-  "background_color":"#111318",
-  "theme_color":"#4f46e5",
-  "description":"اقرأ ملفات PDF واستمع إليها واحفظ ملاحظاتك محليًا.",
-  "icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+  "name": "قارئ PDF · نسخة تجربة",
+  "short_name": "PDF Trial",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111318",
+  "theme_color": "#4f46e5",
+  "description": "اقرأ ملفات PDF واستمع إليها واحفظ ملاحظاتك محليًا.",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "id": "./ios-trial-reader-v1"
 }

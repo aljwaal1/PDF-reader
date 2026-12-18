@@ -1,6 +1,6 @@
 /* Copy to sw.js; customize these values and increment VERSION for every deploy.
    Serve only within this app's scope. Keep real versioned URLs for CSS/JS across releases. */
-const APP_ID = 'pdf-reader-ios';
+const APP_ID = 'pdf-reader-ios-preview';
 const VERSION = 'v31-ios-foundation';
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'explapp-web:' + SCOPE.href + ':' + APP_ID + ':';
