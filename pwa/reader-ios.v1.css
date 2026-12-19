@@ -24,3 +24,5 @@ body.explapp-shell { padding: 0; background: var(--bg); color: var(--text); }
  .explapp-shell #jumpError,.explapp-shell #noteError { color:#ffb4ac!important; }
  .explapp-shell .hudArabic { background:var(--accentSoft); }
 }
+
+#marksDialog{max-width:min(30rem,calc(100% - 2rem));max-height:80dvh;overflow:auto;border-radius:1rem;padding:1rem;color:var(--text,CanvasText);background:var(--surface,Canvas)}#marksList{padding:0;list-style:none;display:grid;gap:.5rem}#marksList [aria-current=page]{border:2px solid currentColor}#marksDialog button{min-height:44px}

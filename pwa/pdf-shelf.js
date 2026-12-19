@@ -3,6 +3,13 @@ const PdfShelf = (() => {
   const stores = ['shelf','shelf-files'];
   const maxBytes = 64 * 1024 * 1024;
   const cleanPage = value => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 1;
+  const updateBookmarks=(existing,page,saved)=>{
+    if(!Number.isSafeInteger(page)||page<1)throw new Error('رقم الصفحة غير صالح.');
+    const next=new Set((Array.isArray(existing)?existing:[]).filter(x=>Number.isSafeInteger(x)&&x>0));
+    if(saved){if(!next.has(page)&&next.size>=100)throw new Error('حُفظت 100 علامة. أزل علامة قبل إضافة أخرى.');next.add(page);}
+    else next.delete(page);
+    return [...next].sort((a,b)=>a-b);
+  };
   const open=()=>new Promise((resolve,reject)=>{
     const r=indexedDB.open('explapp-trial-pdf-reader-shelf',1);
     r.onupgradeneeded=()=>{
@@ -75,6 +82,17 @@ const PdfShelf = (() => {
     const s=t.objectStore('shelf'),item=await request(s.get(id));
     if(item)s.put({...item,page:cleanPage(page),updated:Date.now()},id);
   });
-  return {openLegacy,importBook,list,get,remember,cleanPage,maxBytes};
+  const bookmarks=id=>transact(['shelf'],'readonly',async t=>{
+    const item=await request(t.objectStore('shelf').get(id));
+    return Array.isArray(item?.bookmarks)?item.bookmarks.filter(value=>Number.isSafeInteger(value)&&value>0):[];
+  });
+  const setBookmark=(id,page,saved)=>transact(['shelf'],'readwrite',async t=>{
+    const store=t.objectStore('shelf'),item=await request(store.get(id));
+    if(!item)throw new Error('الكتاب غير محفوظ في المكتبة.');
+    const next=updateBookmarks(item.bookmarks,page,saved);
+    store.put({...item,bookmarks:next},id);
+    return next;
+  });
+  return {openLegacy,importBook,list,get,remember,cleanPage,maxBytes,bookmarks,setBookmark,updateBookmarks};
 })();
 if(typeof module==='object'&&module.exports)module.exports=PdfShelf;
