@@ -43,7 +43,7 @@ class ReaderServer(SimpleHTTPRequestHandler):
    self.wfile.write(b'<!doctype html><title>Same-origin fixture</title>')
    return
   if self.worker_version and urlsplit(self.path).path == f'/{app_path}sw.js':
-   raw=(repo/'pwa'/'sw.js').read_text().replace('v31-ios-foundation',self.worker_version).encode()
+   raw=(repo/'pwa'/'sw.js').read_text().replace('v32-ios-notebook',self.worker_version).encode()
    self.send_response(200)
    self.send_header('Content-Type','application/javascript')
    self.send_header('Cache-Control','no-store')
@@ -108,6 +108,19 @@ with sync_playwright() as p:
   pg.get_by_role('button',name='فتح legacy-ledger.pdf').click();expect(pg.locator('#pageBadge')).to_have_text('2 / 3');expect(pg.locator('#translation')).to_contain_text('ملاحظة النسخة التجريبية')
   pg.reload(wait_until='domcontentloaded');expect(pg.locator('#bookShelf li')).to_have_count(2)
   pg.get_by_role('button',name='فتح new-audit.pdf').click();expect(pg.locator('#pageBadge')).to_have_text('3 / 3');expect(pg.locator('#translation')).to_contain_text('ملاحظة كتاب التدقيق')
+  pg.locator('#openNotebook').click()
+  expect(pg.locator('#notebookList')).to_contain_text('ملاحظة كتاب التدقيق')
+  expect(pg.locator('#notebookList')).not_to_contain_text('ملاحظة النسخة التجريبية')
+  pg.locator('#notebookSearch').fill('not a note')
+  expect(pg.locator('#notebookStatus')).to_contain_text('لا توجد نتائج')
+  pg.locator('#notebookSearch').fill('التدقيق')
+  expect(pg.locator('#notebookList li')).to_have_count(1)
+  exported=pg.locator('#notebookDownload').evaluate('(el)=>fetch(el.href).then(r=>r.text())')
+  assert 'ملاحظة كتاب التدقيق' in exported and 'ملاحظة النسخة التجريبية' not in exported
+  pg.get_by_role('button',name='فتح الصفحة 3').click()
+  expect(pg.locator('#notebookDialog')).not_to_be_visible()
+  expect(pg.locator('#pageBadge')).to_have_text('3 / 3')
+
   pg.locator('#file').set_input_files(str(pdfs[1]));expect(pg.locator('#pageBadge')).to_have_text('3 / 3');expect(pg.locator('#pageBadge')).to_be_enabled()
   pg.locator('#back').click();expect(pg.locator('#bookShelf li')).to_have_count(2)
   assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
@@ -140,7 +153,7 @@ with sync_playwright() as p:
   expect(pg.locator('#translation')).to_contain_text('مسودة مفتوحة قبل التحديث')
   print('PASS',w,'dark mode, 16px select, icon, update between tabs, no forced reload, saved note offline',flush=True)
   assert not errors,errors
-  assert all(x.startswith(base) for x in requests),requests
+  assert all(x.startswith((base,'blob:'+base)) for x in requests),requests
   print('PASS',w,'invalid and password-protected PDFs rejected before saving; original DB ignored and legacy key preserved, 2 distinct PDFs, filter, independent page & note, idempotent import, reload offline',flush=True)
   ctx.close()
  b.close()

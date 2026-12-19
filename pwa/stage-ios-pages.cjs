@@ -6,7 +6,7 @@ const path = require('node:path');
 const files = [
   'index.html', 'manifest.json', 'icon.svg', 'apple-touch-icon.png', 'theme.css',
   'reader-ios.v1.css', 'explapp-base.v1.css', 'explapp-ui.v1.mjs',
-  'pdf-shelf.js', 'inline-highlight.js', 'sw.js',
+  'pdf-shelf.js', 'reader-notebook.js', 'inline-highlight.js', 'sw.js',
   'vendor/pdf/pdf.min.mjs', 'vendor/pdf/pdf.worker.min.mjs', 'vendor/pdf/LICENSE'
 ];
 function stage(destination) {

@@ -1,7 +1,7 @@
 /* Copy to sw.js; customize these values and increment VERSION for every deploy.
    Serve only within this app's scope. Keep real versioned URLs for CSS/JS across releases. */
 const APP_ID = 'pdf-reader-ios-preview';
-const VERSION = 'v31-ios-foundation';
+const VERSION = 'v32-ios-notebook';
 const SCOPE = new URL(self.registration.scope);
 const PREFIX = 'explapp-web:' + SCOPE.href + ':' + APP_ID + ':';
 const CACHE = PREFIX + VERSION;
@@ -9,7 +9,7 @@ const CACHE = PREFIX + VERSION;
 const ENTRY = new URL('index.html', SCOPE).href;
 const NAV_PATHS = new Set([SCOPE.pathname, new URL(ENTRY).pathname]);
 const ASSETS = new Set(['index.html','manifest.json','icon.svg','theme.css',
- 'pdf-shelf.js','inline-highlight.js','vendor/pdf/pdf.min.mjs','vendor/pdf/pdf.worker.min.mjs',
+ 'pdf-shelf.js','reader-notebook.js','inline-highlight.js','vendor/pdf/pdf.min.mjs','vendor/pdf/pdf.worker.min.mjs',
  'explapp-base.v1.css','explapp-ui.v1.mjs','reader-ios.v1.css','apple-touch-icon.png'
 ].map(s=>new URL(s,SCOPE).href));
 self.addEventListener('install', event => {
