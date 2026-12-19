@@ -4,11 +4,21 @@ from threading import Thread
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 from reportlab.pdfgen.canvas import Canvas
-import base64, os, tempfile
+import base64, os, subprocess, tempfile
 from urllib.parse import urlsplit
 tmp=tempfile.TemporaryDirectory()
 root=Path(tmp.name)
 repo=Path(__file__).resolve().parents[2]
+app_path='pwa/'
+web_root=repo
+if os.environ.get('PAGES_STAGE')=='1':
+ web_root=root/'site'
+ web_root.mkdir()
+ app_path='explapp-ios-trials/pdf-reader/'
+ output=web_root/app_path
+ output.parent.mkdir()
+ subprocess.run(['node',str(repo/'pwa'/'stage-ios-pages.cjs'),str(output)],check=True)
+
 pdfs=[root/'legacy-ledger.pdf',root/'new-audit.pdf']
 for n,path in enumerate(pdfs):
  can=Canvas(str(path))
@@ -26,7 +36,13 @@ invalid.write_bytes(b'%PDF-1.7\nThis file has no PDF objects and cannot open.')
 class ReaderServer(SimpleHTTPRequestHandler):
  worker_version = None
  def do_GET(self):
-  if self.worker_version and urlsplit(self.path).path == '/pwa/sw.js':
+  if urlsplit(self.path).path == '/seed':
+   self.send_response(200)
+   self.send_header('Content-Type','text/html; charset=utf-8')
+   self.end_headers()
+   self.wfile.write(b'<!doctype html><title>Same-origin fixture</title>')
+   return
+  if self.worker_version and urlsplit(self.path).path == f'/{app_path}sw.js':
    raw=(repo/'pwa'/'sw.js').read_text().replace('v31-ios-foundation',self.worker_version).encode()
    self.send_response(200)
    self.send_header('Content-Type','application/javascript')
@@ -35,7 +51,7 @@ class ReaderServer(SimpleHTTPRequestHandler):
    self.wfile.write(raw)
    return
   super().do_GET()
-server=ThreadingHTTPServer(('127.0.0.1',0),partial(ReaderServer,directory=repo))
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(ReaderServer,directory=web_root))
 Thread(target=server.serve_forever,daemon=True).start()
 base=f'http://127.0.0.1:{server.server_port}/'
 seed=base64.b64encode(pdfs[0].read_bytes()).decode()
@@ -45,10 +61,14 @@ with sync_playwright() as p:
   ReaderServer.worker_version=None
   ctx=b.new_context(viewport={'width':w,'height':820},is_mobile=True,has_touch=True,color_scheme='dark');pg=ctx.new_page();errors=[]; requests=[]
   pg.on('pageerror',lambda e:errors.append(str(e)));pg.on('request',lambda req:requests.append(req.url))
-  pg.route(base+'seed',lambda r:r.fulfill(body='<!doctype html><title>seed</title>',content_type='text/html'))
   pg.goto(base+'seed')
   pg.evaluate('''(b64)=>new Promise((ok,no)=>{const r=indexedDB.open('pdf-reader',1);r.onupgradeneeded=()=>r.result.createObjectStore('books');r.onerror=()=>no(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('books','readwrite'),store=tx.objectStore('books'),bytes=Uint8Array.from(atob(b64),x=>x.charCodeAt(0));store.put(new File([bytes],'legacy-ledger.pdf',{type:'application/pdf',lastModified:1}),'current');store.put('ملاحظة سابقة',JSON.stringify(['page-note-v1','legacy-ledger.pdf',bytes.length,1,2]));localStorage.lastPage=2;tx.oncomplete=()=>{db.close();ok()}}})''',seed)
-  pg.goto(base+'pwa/');pg.wait_for_function('!!navigator.serviceWorker.controller')
+  pg.goto(base+app_path);pg.wait_for_function('!!navigator.serviceWorker.controller')
+  assert pg.evaluate("async () => (await navigator.serviceWorker.getRegistration()).scope") == base+app_path
+  sibling=ctx.new_page()
+  sibling.goto(base+'seed')
+  assert sibling.evaluate("navigator.serviceWorker.controller === null")
+  sibling.close()
   expect(pg.locator('#empty')).to_be_visible()
   expect(pg.locator('#bookShelf li')).to_have_count(0)
   pg.locator('#file').set_input_files(str(pdfs[0]))
@@ -102,7 +122,7 @@ with sync_playwright() as p:
   pg.locator('#translate').click()
   pg.locator('#noteEditor').fill('مسودة مفتوحة قبل التحديث')
   peer=ctx.new_page()
-  peer.goto(base+'pwa/')
+  peer.goto(base+app_path)
   peer.wait_for_function("!!navigator.serviceWorker.controller")
   pg.evaluate("caches.open('different-app-cache')")
   ReaderServer.worker_version='v32-test-update'
