@@ -4,7 +4,7 @@ const path = require('node:path');
 
 // Publish only this allowlist to a separate trial site, never the source checkout.
 const files = [
-  'index.html', 'manifest.json', 'icon.svg', 'apple-touch-icon.png', 'theme.css',
+  'index.html', 'explapp-reminders.js', 'explapp-reminders.css', 'manifest.json', 'icon.svg', 'apple-touch-icon.png', 'theme.css',
   'reader-ios.v1.css', 'explapp-base.v1.css', 'explapp-ui.v1.mjs',
   'pdf-shelf.js', 'reader-notebook.js', 'inline-highlight.js', 'sw.js',
   'vendor/pdf/pdf.min.mjs', 'vendor/pdf/pdf.worker.min.mjs', 'vendor/pdf/LICENSE'
