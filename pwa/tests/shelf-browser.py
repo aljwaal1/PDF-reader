@@ -43,7 +43,7 @@ class ReaderServer(SimpleHTTPRequestHandler):
    self.wfile.write(b'<!doctype html><title>Same-origin fixture</title>')
    return
   if self.worker_version and urlsplit(self.path).path == f'/{app_path}sw.js':
-   raw=(repo/'pwa'/'sw.js').read_text().replace('v32-ios-notebook',self.worker_version).encode()
+   raw=(repo/'pwa'/'sw.js').read_text().replace('v33-ios-bookmarks',self.worker_version).encode()
    self.send_response(200)
    self.send_header('Content-Type','application/javascript')
    self.send_header('Cache-Control','no-store')
@@ -138,7 +138,7 @@ with sync_playwright() as p:
   peer.goto(base+app_path)
   peer.wait_for_function("!!navigator.serviceWorker.controller")
   pg.evaluate("caches.open('different-app-cache')")
-  ReaderServer.worker_version='v32-test-update'
+  ReaderServer.worker_version='v33-test-update'
   peer.evaluate("async ()=> (await navigator.serviceWorker.getRegistration()).update()")
   peer.get_by_role('button',name='تفعيل التحديث').click()
   expect(pg.locator('#readerUpdate')).to_contain_text('تم تفعيل التحديث')
